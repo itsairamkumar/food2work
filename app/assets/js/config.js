@@ -9,7 +9,7 @@
 
   // Replace this empty string with your deployed Google Apps Script Web App /exec URL
   // Example: 'https://script.google.com/macros/s/AKfycb.../exec'
-  const DEFAULT_API_BASE_URL = '';
+  const DEFAULT_API_BASE_URL = 'https://script.google.com/macros/s/AKfycbzrKEdeKTK1IWKwjiz_OYEbZEo2TJqXePg2t1VdiKoaJcvFt4XKKmZ_bu89JJROt_kI/exec';
 
   function getApiBaseUrl() {
     try {

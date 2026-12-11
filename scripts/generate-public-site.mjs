@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const baseUrlArg = args.find((a) => a.startsWith('--base-url='));
-const BASE_URL = (baseUrlArg ? baseUrlArg.split('=')[1] : 'https://food2work.github.io/Food2Work').replace(/\/+$/, '');
+const BASE_URL = (baseUrlArg ? baseUrlArg.split('=')[1] : 'https://itsairamkumar.github.io/Food2Work').replace(/\/+$/, '');
 const ROOT_DIR = path.resolve(process.cwd());
 
 const NAV_ITEMS = [
@@ -274,15 +274,6 @@ const PAGES = [
             <p>Discover community activities across pilot cities and maintain a verified participation log.</p>
             <div class="card-action"><a href="./docs/volunteers.html">Join as Volunteer &rarr;</a></div>
           </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="container">
-        <div class="callout">
-          <h3>Transparent Pilot Architecture</h3>
-          <p>Food2Work uses a lightweight hybrid serverless stack: static public pages and a Progressive Web App on GitHub Pages communicating securely over HTTPS with a 4-file Google Apps Script backend and an automatically initialized 28-table Google Sheets database. <a href="./docs/documentation.html">Read the technical documentation</a>.</p>
         </div>
       </div>
     </section>`
