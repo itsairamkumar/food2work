@@ -1,0 +1,141 @@
+<script>
+(function () {
+  'use strict';
+
+  var banner = document.getElementById('status-banner');
+  var btnRefresh = document.getElementById('btn-refresh-status');
+  var btnInit = document.getElementById('btn-init-db');
+  var bootstrapForm = document.getElementById('bootstrap-form');
+  var apiTestForm = document.getElementById('api-test-form');
+  var apiOutput = document.getElementById('api-response-output');
+
+  function showBanner(msg, type) {
+    banner.textContent = msg;
+    banner.className = 'alert ' + (type || '');
+    banner.hidden = false;
+  }
+
+  function renderStatus(data) {
+    var health = data.health || {};
+    var initEl = document.getElementById('val-init-state');
+    initEl.textContent = health.initialized ? 'Initialized & Healthy' : 'Not Yet Initialized';
+    document.getElementById('val-ss-id').textContent = health.spreadsheetId || 'Not Created';
+    document.getElementById('val-schema-ver').textContent = health.schemaVersion || '—';
+    document.getElementById('val-sheet-count').textContent = health.initialized
+      ? (health.presentWorksheets + ' / ' + health.totalRequired)
+      : ('0 / ' + (data.schemaSheets ? data.schemaSheets.length : 28));
+    document.getElementById('val-exec-url').textContent = data.execUrl || 'Deploy as Web App to obtain /exec URL';
+
+    var pillsContainer = document.getElementById('worksheet-pills');
+    pillsContainer.textContent = '';
+    var missing = health.missingWorksheets || [];
+    (data.schemaSheets || []).forEach(function (name) {
+      var span = document.createElement('span');
+      var isMissing = !health.initialized || missing.indexOf(name) !== -1;
+      span.className = 'sheet-pill ' + (isMissing ? 'missing' : 'ok');
+      span.textContent = name;
+      pillsContainer.appendChild(span);
+    });
+
+    var bootstrapBtn = document.getElementById('btn-bootstrap');
+    if (data.overview && data.overview.requiresAdminBootstrap === false) {
+      bootstrapBtn.disabled = true;
+      bootstrapBtn.textContent = 'Super Administrator Already Configured';
+    } else {
+      bootstrapBtn.disabled = false;
+      bootstrapBtn.textContent = 'Create Super Administrator';
+    }
+  }
+
+  function loadStatus() {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      showBanner('Apps Script HTML Service runtime not detected. Open via deployed Apps Script Web App.', 'error');
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(renderStatus)
+      .withFailureHandler(function (err) {
+        showBanner('Failed to read status: ' + err.message, 'error');
+      })
+      .getBackendStatus();
+  }
+
+  btnRefresh.addEventListener('click', loadStatus);
+
+  btnInit.addEventListener('click', function () {
+    btnInit.disabled = true;
+    showBanner('Initializing / verifying Google Sheets database...', '');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btnInit.disabled = false;
+        showBanner('Database verified. Spreadsheet ID: ' + res.spreadsheetId + ' (' + res.totalWorksheets + ' worksheets).', 'success');
+        loadStatus();
+      })
+      .withFailureHandler(function (err) {
+        btnInit.disabled = false;
+        showBanner('Initialization failed: ' + err.message, 'error');
+      })
+      .initializeFood2Work();
+  });
+
+  bootstrapForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var formData = new FormData(bootstrapForm);
+    var payload = {
+      fullName: formData.get('fullName'),
+      email: formData.get('email'),
+      phone: formData.get('phone'),
+      password: formData.get('password')
+    };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res.success) {
+          showBanner('Super Administrator created. Save your session token from the API output below if testing.', 'success');
+          apiOutput.textContent = JSON.stringify(res, null, 2);
+          bootstrapForm.reset();
+          loadStatus();
+        } else {
+          showBanner(res.message || 'Bootstrap failed.', 'error');
+        }
+      })
+      .withFailureHandler(function (err) {
+        showBanner('Bootstrap error: ' + err.message, 'error');
+      })
+      .executeDiagnosticApi({
+        action: 'auth.bootstrapAdmin',
+        requestId: 'CONSOLE-' + Date.now(),
+        payload: payload
+      });
+  });
+
+  apiTestForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var action = document.getElementById('api-action').value;
+    var token = document.getElementById('api-token').value.trim();
+    var rawPayload = document.getElementById('api-payload').value.trim() || '{}';
+    var parsedPayload;
+    try {
+      parsedPayload = JSON.parse(rawPayload);
+    } catch (err) {
+      showBanner('Invalid JSON in payload field.', 'error');
+      return;
+    }
+    apiOutput.textContent = 'Executing ' + action + '...';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        apiOutput.textContent = JSON.stringify(res, null, 2);
+      })
+      .withFailureHandler(function (err) {
+        apiOutput.textContent = 'Execution Error: ' + err.message;
+      })
+      .executeDiagnosticApi({
+        action: action,
+        requestId: 'TEST-' + Date.now(),
+        authToken: token,
+        payload: parsedPayload
+      });
+  });
+
+  loadStatus();
+})();
+</script>
