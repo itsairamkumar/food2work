@@ -6,6 +6,18 @@
   'use strict';
 
   const SESSION_STORAGE_KEY = 'f2w_session';
+  let memorySession = null;
+
+  // Some embedded/sandboxed documents expose window.sessionStorage but throw
+  // when the property is read or written. Keep the app usable in that case;
+  // the session will last until the current page is closed.
+  function getSessionStorage() {
+    try {
+      return global.sessionStorage;
+    } catch (_) {
+      return null;
+    }
+  }
 
   function generateRequestId(prefix = 'REQ') {
     const rand = Math.random().toString(36).slice(2, 10).toUpperCase();
@@ -13,31 +25,44 @@
   }
 
   function getStoredSession() {
+    const storage = getSessionStorage();
+    if (!storage) return memorySession;
     try {
-      const raw = global.sessionStorage.getItem(SESSION_STORAGE_KEY);
-      if (!raw) return null;
+      const raw = storage ? storage.getItem(SESSION_STORAGE_KEY) : null;
+      if (!raw) return memorySession;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.token) return null;
       if (parsed.expiresAt && Date.now() > Date.parse(parsed.expiresAt)) {
-        global.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        if (storage) storage.removeItem(SESSION_STORAGE_KEY);
+        memorySession = null;
         return null;
       }
       return parsed;
     } catch (_) {
-      return null;
+      return memorySession;
     }
   }
 
   function saveSession(sessionData) {
+    memorySession = sessionData && sessionData.token ? sessionData : null;
+    const storage = getSessionStorage();
     if (!sessionData || !sessionData.token) {
-      global.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      try {
+        if (storage) storage.removeItem(SESSION_STORAGE_KEY);
+      } catch (_) {}
       return;
     }
-    global.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData));
+    try {
+      if (storage) storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData));
+    } catch (_) {}
   }
 
   function clearSession() {
-    global.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    memorySession = null;
+    try {
+      const storage = getSessionStorage();
+      if (storage) storage.removeItem(SESSION_STORAGE_KEY);
+    } catch (_) {}
   }
 
   async function call(action, payload = {}, options = {}) {

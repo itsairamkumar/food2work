@@ -24,10 +24,14 @@
   function setApiBaseUrl(url) {
     const clean = String(url || '').trim();
     if (!clean) {
-      global.localStorage.removeItem(STORAGE_KEY);
+      try {
+        global.localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
       return '';
     }
-    global.localStorage.setItem(STORAGE_KEY, clean);
+    try {
+      global.localStorage.setItem(STORAGE_KEY, clean);
+    } catch (_) {}
     return clean;
   }
 
