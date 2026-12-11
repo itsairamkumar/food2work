@@ -30,8 +30,6 @@
           <span>Food2Work</span>
         </a>
         <div class="auth-topbar-actions">
-          <span id="api-connection-pill" class="status-pill" title="Backend API status">Checking API...</span>
-          <button type="button" id="btn-open-endpoint-config" class="btn btn-outline btn-sm">API Settings</button>
           <a href="../index.html" class="btn btn-ghost btn-sm">Public Site</a>
         </div>
       </div>
@@ -51,10 +49,6 @@
       </section>
 
       <section class="auth-form-card" aria-label="Authentication">
-        <div id="endpoint-warning-banner" class="alert alert-warning" hidden>
-          <strong>Apps Script Endpoint Not Configured:</strong> Set your deployed Google Apps Script <code>/exec</code> URL in <button type="button" id="btn-inline-config" class="link-btn">API Settings</button> to connect to your live Google Sheets database.
-        </div>
-
         <div id="auth-alert" class="alert" role="status" aria-live="polite" hidden></div>
 
         <div class="auth-tabs" role="tablist" aria-label="Account access">
@@ -249,27 +243,6 @@
     <form method="dialog" class="dialog-actions">
       <button value="cancel" class="btn btn-outline" autofocus>Cancel</button>
       <button value="confirm" id="confirm-ok-btn" class="btn btn-primary">Confirm</button>
-    </form>
-  </dialog>
-
-  <!-- API Endpoint Configuration Modal Dialog -->
-  <dialog id="endpoint-dialog" class="app-dialog dialog-sm" closedby="any" aria-labelledby="endpoint-title">
-    <div class="dialog-head">
-      <h1 id="endpoint-title" class="dialog-title">Apps Script API Configuration</h1>
-      <form method="dialog">
-        <button value="close" class="btn btn-ghost btn-sm" aria-label="Close">Close</button>
-      </form>
-    </div>
-    <form id="endpoint-config-form" class="stack-sm">
-      <p class="hint">Enter your deployed Google Apps Script Web App <code>/exec</code> endpoint URL. This is stored only in this browser's non-secret configuration override.</p>
-      <div class="field">
-        <label for="input-api-url">Apps Script /exec URL</label>
-        <input type="url" id="input-api-url" name="apiBaseUrl" placeholder="https://script.google.com/macros/s/.../exec" required>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" id="btn-reset-api-url" class="btn btn-outline">Use Default</button>
-        <button type="submit" class="btn btn-primary">Save &amp; Test Connection</button>
-      </div>
     </form>
   </dialog>
 

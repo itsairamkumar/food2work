@@ -145,72 +145,22 @@
   }
 
   async function checkApiHealth() {
-    const pill = document.getElementById('api-connection-pill');
-    const warnBanner = document.getElementById('endpoint-warning-banner');
     const url = global.F2W_CONFIG.getApiBaseUrl();
 
-    if (!url) {
-      if (pill) {
-        pill.className = 'status-pill warn';
-        pill.textContent = 'API Not Configured';
-      }
-      if (warnBanner) warnBanner.hidden = false;
-      return false;
-    }
-
-    if (warnBanner) warnBanner.hidden = true;
+    if (!url) return false;
     try {
-      const res = await global.F2W_API.call('system.health', {}, { skipAuth: true });
-      if (pill) {
-        pill.className = 'status-pill ok';
-        pill.textContent = res.data.initialized ? 'API Connected' : 'API Connected (Init Ready)';
-      }
+      await global.F2W_API.call('system.health', {}, { skipAuth: true });
       await global.F2W_AUTH.loadRegions();
       return true;
     } catch (err) {
-      if (pill) {
-        pill.className = 'status-pill danger';
-        pill.textContent = 'API Unreachable';
-      }
       showToast(err.message, 'error');
       return false;
     }
   }
 
-  function initEndpointDialog() {
-    const dialog = document.getElementById('endpoint-dialog');
-    const input = document.getElementById('input-api-url');
-    const form = document.getElementById('endpoint-config-form');
-
-    const openConfig = () => {
-      input.value = global.F2W_CONFIG.getApiBaseUrl();
-      dialog.showModal();
-    };
-
-    document.getElementById('btn-open-endpoint-config')?.addEventListener('click', openConfig);
-    document.getElementById('btn-inline-config')?.addEventListener('click', openConfig);
-
-    document.getElementById('btn-reset-api-url')?.addEventListener('click', () => {
-      global.F2W_CONFIG.setApiBaseUrl('');
-      input.value = global.F2W_CONFIG.DEFAULT_API_BASE_URL;
-      dialog.close();
-      checkApiHealth();
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!form.reportValidity()) return;
-      global.F2W_CONFIG.setApiBaseUrl(input.value);
-      dialog.close();
-      const ok = await checkApiHealth();
-      if (ok) showToast('Connected to Food2Work Apps Script backend.', 'success');
-    });
-  }
-
   async function bootstrapApp() {
     initDialogFallbacks();
     initAccessibleValidation();
-    initEndpointDialog();
     global.F2W_AUTH.initAuth(showAuthenticatedShell);
 
     document.getElementById('btn-logout')?.addEventListener('click', signOut);
