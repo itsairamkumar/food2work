@@ -1,6 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /app/
-Disallow: /apps-script/
-
-Sitemap: https://food2work.github.io/Food2Work/sitemap.xml
+Sitemap: https://YOUR-USERNAME.github.io/Food2Work/sitemap.xml

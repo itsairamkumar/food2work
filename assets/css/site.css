@@ -1,0 +1,16 @@
+:root{--primary-gradient:linear-gradient(135deg,#0F172A 0%,#312E81 100%);--primary:#312E81;--navy:#0F172A;--background:#FFFFFF;--surface:#F8FAFC;--surface-blue:#EFF6FF;--border:#E2E8F0;--text-primary:#0F172A;--text-secondary:#64748B}
+*{box-sizing:border-box}body{margin:0;font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text-primary);background:var(--background)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}a{color:var(--primary)}h1,h2{color:var(--navy);line-height:1.25}h2{font-size:1.2rem;margin:1.4em 0 .4em}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;padding:8px;z-index:9}
+.top{display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:1px solid var(--border);background:#fff;position:sticky;top:0;z-index:5}
+.brand{font-weight:700;color:var(--navy);text-decoration:none;font-size:1.15rem}
+nav{display:flex;gap:4px;overflow-x:auto;margin-left:auto;scrollbar-width:thin}nav a{padding:6px 10px;border-radius:8px;text-decoration:none;color:var(--text-primary);white-space:nowrap;font-size:.92rem}nav a:hover{background:var(--surface-blue)}nav a[aria-current]{background:var(--surface-blue);color:var(--primary);font-weight:600}nav .signin{background:var(--primary);color:#fff}
+.hero{background:var(--primary-gradient);color:#fff;padding:44px 0}.hero h1{color:#fff;margin:0 0 8px;font-size:clamp(1.7rem,4vw,2.4rem)}.hero p{margin:0;max-width:640px;opacity:.9}
+main{padding-top:24px;padding-bottom:32px}
+.btn{display:inline-block;background:var(--primary);color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;margin:0 6px 8px 0}.btn.ghost{background:#fff;border:1px solid var(--primary);color:var(--primary)}
+a:focus-visible,.btn:focus-visible{outline:3px solid #818CF8;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.06)}.card h2{margin:0 0 6px}.card p{margin:0 0 8px;color:var(--text-secondary);font-size:.95rem}
+.note{background:var(--surface-blue);border-left:4px solid var(--primary);padding:10px 14px;border-radius:6px}
+.tw{overflow-x:auto}table{border-collapse:collapse;min-width:320px}th,td{border:1px solid var(--border);padding:8px 14px;text-align:left}th{background:var(--surface)}
+.foot{border-top:1px solid var(--border);background:var(--surface);padding:18px 0;font-size:.88rem;color:var(--text-secondary);text-align:center}
