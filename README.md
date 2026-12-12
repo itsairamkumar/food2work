@@ -55,7 +55,7 @@ For each backend change, edit the corresponding source in `apps-script/`, run th
 Run `setup()` once from the Apps Script editor. It:
 
 1. Creates the spreadsheet if `DB_ID` is not in Script Properties, and stores its ID there.
-2. Creates all 28 worksheets and headers, and seeds Roles, Permissions and AppConfig.
+2. Creates all 29 worksheets and headers, and seeds Roles, Permissions and AppConfig.
 3. Adds any missing worksheet or column on later runs, and never overwrites existing records.
 
 To upgrade the schema, edit `SCHEMA` in `Code.gs`, deploy a new version and run `setup()` again. Columns are only ever added, and reads map by header name, so column order does not matter.
@@ -69,6 +69,8 @@ All calls are `POST` to the `/exec` URL with `Content-Type: text/plain;charset=u
 ```
 
 Responses: `{ "success": true, "message": "OK", "data": { }, "requestId": "..." }` or `{ "success": false, "message": "...", "errorCode": "FORBIDDEN" }`. Mutating actions require a `requestId` and are idempotent for 10 minutes.
+
+No-login intake uses `public.food.request` and `public.help.report`; status lookup uses `public.request.track` with the request ID and one-time private tracking code. Tracking responses intentionally exclude contact and address details. NGO assignment and case review require authenticated, role-scoped actions.
 
 ## Deployment
 
@@ -92,7 +94,7 @@ The Apps Script diagnostics page's **Test API (POST)** measures the browser-obse
 
 ### 3. Create staff accounts
 
-There is no admin screen for this yet. While signed in as Super Administrator, run this in the browser console on the `/app/` page:
+While signed in as Super Administrator, register the organization from the **NGO partners** workspace, then create its scoped account from **Create staff account**. NGO accounts must be linked to an active registered NGO. Regional administrators need a `regionId`.
 
 ```js
 fetch(F2W_CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
@@ -101,7 +103,7 @@ fetch(F2W_CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/pla
   .then(r => r.json()).then(console.log);
 ```
 
-Roles: `Regional Administrator` (needs `regionId`), `NGO Administrator` and `NGO Staff` (need `ngoId`). Region and NGO IDs are free text in this version, so use consistent values.
+The legacy API example below remains available for scripted provisioning; `ngoId` must refer to an active NGO created in the app.
 
 ## Authentication, RBAC and security
 
@@ -122,7 +124,7 @@ Roles: `Regional Administrator` (needs `regionId`), `NGO Administrator` and `NGO
 
 ## Testing
 
-Backend logic (105 checks across RBAC, workflows, payments, donations, volunteers, lockout, idempotent setup, compact caching and lock contention; loads the source from `apps-script/Code.gs`):
+Backend logic (168 checks across RBAC, workflows, public food and community requests, NGO assignment, support, notifications, worker and employer profiles, verification reset, filtered job search, payment/donation flows, public tracking limits, lockout, idempotent setup, compact caching and lock contention; loads the source from `apps-script/Code.gs`):
 
 ```
 node tests/backend.test.js
@@ -132,15 +134,15 @@ This uses an in-memory mock, so it does **not** cover real Apps Script quotas or
 
 ## Current status
 
-**Works (backend tested against a mock):** accounts and sessions, RBAC, food requests and review, worker and employer profiles, employer verification, jobs, applications, offers, attendance, payments with ledger and reconciliation, donations with transparency totals, volunteer activities.
+**Works (backend tested against a mock):** accounts and sessions, RBAC, no-login food requests and community referrals with private tracking codes, NGO-scoped referral assignment and review, beneficiary food review, worker and employer profiles, employer verification, jobs, applications, offers, attendance, payments with ledger and reconciliation, donation records and transparency totals, volunteer activities, support tickets, in-app notifications, and a Super Admin aggregate overview. NGO Partner accounts are provisioned by an administrator; beneficiaries and community helpers use `/app/assistance.html` without signing in.
 
-**Not built yet:** password reset and email/OTP verification, support tickets, notifications, food distribution and inventory screens, NGO and region management, per-role dashboards with statistics, user deactivation screen, data-validation dropdowns in the sheet, session cleanup, payment gateway.
+**Not built yet:** password reset and email/OTP verification, email delivery/queue, private camera/photo storage, food distribution and inventory screens, NGO and region management screens, full user administration and deactivation, complete attendance check-in/out, data-validation dropdowns in the sheet, session cleanup, payment gateway, and recurring donation/refund flows. The pilot donation flow records an existing payment reference; it does not process online payments.
 
 **Not verified:** live cross-origin calls, PWA installability, mobile layouts, Lighthouse scores, real Apps Script performance.
 
 ## Roadmap
 
-Account recovery, support tickets and notifications, food distribution and inventory, admin tools for users and NGOs, dashboards, then payment gateway, email/SMS/WhatsApp notifications and additional languages.
+Account recovery and verification, private media storage, food distribution and inventory, full admin tools for users and NGOs, payment gateway and refunds, email/SMS/WhatsApp notifications, then additional languages.
 
 ## Licence
 
