@@ -27,7 +27,7 @@
   <div class="site-header-wrap" id="top">
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Food2Work home">
-      <span class="brand-mark" aria-hidden="true">f<span>2</span>w</span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
       <span class="brand-wordmark">food<span>2</span>work</span>
       <span class="brand-badge">Pilot</span>
     </a>
@@ -129,97 +129,83 @@
 </dialog>
   
   <main id="main" tabindex="-1">
-    
-  <section class="page-hero">
-    <div class="wrap">
-      <nav aria-label="Breadcrumb">
-        <ol class="breadcrumbs">
-          <li><a href="index.html">Home</a></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">How It Works</li>
-        </ol>
-      </nav>
-      <div class="page-hero-grid">
-        <div class="page-hero-copy">
-          <span class="kicker">Platform Workflows</span>
-          <h1 class="page-hero-title">Two independent tracks. <em>Clear every step.</em></h1>
-          <p class="lead">Use the food assistance track, the voluntary employment track, community participation—or only what fits your situation.</p>
+    <section class="hero-centered">
+      <div class="wrap hero-centered-inner">
+        <nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    <li><a href="index.html">Home</a></li>
+    <li aria-hidden="true">/</li>
+    <li aria-current="page">How It Works</li>
+  </ol>
+</nav>
+        <span class="kicker">Platform Blueprint</span>
+        <h1 class="page-hero-title">Two independent tracks. <em>Use one, both, or neither.</em></h1>
+        <p class="lead">Compare the step-by-step lifecycle of Food Assistance and Voluntary Employment side by side.</p>
+        <div class="jump-pills">
+          <a class="jump-pill" href="#tracks">Compare Both Tracks</a>
+          <a class="jump-pill" href="#faq">Common Questions</a>
+          <a class="jump-pill" href="app/">Open Pilot App ↗</a>
         </div>
-        <aside class="page-hero-card" aria-label="Quick context">
-          <span class="page-hero-card-label">Get Started</span>
-          <p>Create an account in the app to access your role-specific dashboard for food requests, job offers, donations, or volunteering.</p>
-          <a class="btn btn-inverted" href="app/">Sign in / Register ↗</a>
-        </aside>
-      </div>
-    </div>
-  </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="kicker">Track 01</span>
-          <h2 class="section-title">Food assistance pipeline</h2>
-          <p class="lead">From initial request to scoped approval and local partner allocation.</p>
-        </div>
-        <ol class="pipeline-grid">
-          <li class="pipeline-card"><span class="pipeline-index">STEP 01</span><h3>Register</h3><p>Create a Beneficiary account with your name, email, and optional region ID.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 02</span><h3>Request</h3><p>Submit household size, region ID, and a concise description of your food need.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 03</span><h3>Eligibility Check</h3><p>Authorised regional or NGO staff review the request within their assigned scope.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 04</span><h3>Approval</h3><p>Requests are marked Approved or Rejected with status visible in your dashboard.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 05</span><h3>Allocation &amp; Distribution</h3><p>Approved requests are allocated and distributed through an active NGO partner in the region.</p></li>
-        </ol>
       </div>
     </section>
 
-    <section class="section section-surface">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="kicker">Track 02</span>
-          <h2 class="section-title">Voluntary employment pipeline</h2>
-          <p class="lead">Built so both businesses and workers have transparent terms before any commitment.</p>
-        </div>
-        <ol class="pipeline-grid">
-          <li class="pipeline-card"><span class="pipeline-index">STEP 01</span><h3>Employer Verification</h3><p>Businesses register details and wait for administrator verification before posting jobs.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 02</span><h3>Job Posting</h3><p>Verified employers post manpower requests with location, hours, duration, headcount, and pay.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 03</span><h3>Worker Application</h3><p>Workers with a saved profile browse active listings and apply to roles they choose.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 04</span><h3>Selection &amp; Offer</h3><p>Employers select applicants; workers review terms and freely accept or decline the offer.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">STEP 05</span><h3>Attendance &amp; Payout</h3><p>Attendance is submitted and verified, and payouts are confirmed with a recorded payout reference.</p></li>
-        </ol>
+    <section class="section" id="tracks">
+      <div class="wrap swimlane-grid">
+        <article class="swimlane">
+          <div class="swimlane-head">
+            <span class="track-tag">Track 01 · Unconditional</span>
+            <h2>Food assistance workflow</h2>
+            <p>Never requires worker registration or job acceptance.</p>
+          </div>
+          <ol class="timeline">
+            <li><span class="timeline-dot">01</span><div><h3>Beneficiary Registration</h3><p>Create a Beneficiary account with your name, email, and optional region ID.</p></div></li>
+            <li><span class="timeline-dot">02</span><div><h3>Submit Food Request</h3><p>Provide Region ID, household size, essential need, and optional NGO ID.</p></div></li>
+            <li><span class="timeline-dot">03</span><div><h3>Scoped Eligibility Review</h3><p>Authorised regional or NGO staff check requests strictly in their scope.</p></div></li>
+            <li><span class="timeline-dot">04</span><div><h3>Approval &amp; Allocation</h3><p>Approved requests move forward for local allocation with status visible in app.</p></div></li>
+            <li><span class="timeline-dot">05</span><div><h3>Partner Distribution</h3><p>Distributed through active partner organisations in your region.</p></div></li>
+          </ol>
+        </article>
+
+        <article class="swimlane">
+          <div class="swimlane-head">
+            <span class="track-tag">Track 02 · Voluntary</span>
+            <h2>Employment workflow</h2>
+            <p>Terms, location, hours, and ₹ pay are shown before any offer is accepted.</p>
+          </div>
+          <ol class="timeline">
+            <li><span class="timeline-dot">01</span><div><h3>Employer Verification</h3><p>Businesses submit details and wait for administrator verification.</p></div></li>
+            <li><span class="timeline-dot">02</span><div><h3>Manpower Posting</h3><p>Verified employers post job title, location, hours, duration, headcount, and pay.</p></div></li>
+            <li><span class="timeline-dot">03</span><div><h3>Worker Application</h3><p>Workers with saved profiles browse open roles and apply voluntarily.</p></div></li>
+            <li><span class="timeline-dot">04</span><div><h3>Selection &amp; Explicit Offer</h3><p>Selected workers review full terms and freely accept or decline the offer.</p></div></li>
+            <li><span class="timeline-dot">05</span><div><h3>Attendance &amp; Payout Reference</h3><p>Verified attendance triggers ledger payment steps ending with a payout reference.</p></div></li>
+          </ol>
+        </article>
       </div>
     </section>
 
-    <section class="section">
+    <section class="section section-surface" id="faq">
       <div class="wrap split-layout">
         <div>
           <div class="section-head">
-            <span class="kicker">Common Questions</span>
-            <h2 class="section-title">Clarity before you begin</h2>
+            <span class="kicker">Clarity Before Starting</span>
+            <h2 class="section-title">Frequently asked questions</h2>
           </div>
           <div class="faq-list">
-            <details class="faq-item" name="how-faq">
-              <summary>Do I have to work to receive food assistance?</summary>
-              <div class="faq-body">No. Food assistance and voluntary employment are completely independent modules. Food support is never conditional on working.</div>
-            </details>
-            <details class="faq-item" name="how-faq">
-              <summary>Does Food2Work collect UPI PINs or banking passwords?</summary>
-              <div class="faq-body">Never. Food2Work never asks for UPI PINs, banking passwords, or card codes. Payouts and donations only record payment transaction references.</div>
-            </details>
-            <details class="faq-item" name="how-faq">
-              <summary>How are NGOs and administrators added?</summary>
-              <div class="faq-body">Partner NGO administrator and staff accounts are created by platform administrators rather than public self-registration, preserving regional and organisational scope.</div>
-            </details>
+            <details class="faq-item" name="how-faq"><summary>Do I have to work to receive food assistance?</summary><div class="faq-body">No. Food assistance and voluntary employment are completely independent modules. Food support is never conditional on working.</div></details>
+            <details class="faq-item" name="how-faq"><summary>Does Food2Work collect UPI PINs or banking passwords?</summary><div class="faq-body">Never. Food2Work never asks for UPI PINs, banking passwords, or card codes. Payouts and donations only record payment transaction references.</div></details>
+            <details class="faq-item" name="how-faq"><summary>How are NGOs and administrators added?</summary><div class="faq-body">Partner NGO administrator and staff accounts are created by platform administrators rather than public self-registration, preserving regional and organisational scope.</div></details>
           </div>
         </div>
         <aside class="aside-panel">
-          <h2>Explore by role</h2>
-          <p>See detailed step-by-step guidance tailored to your role:</p>
+          <h2>Role-specific guides</h2>
+          <p>Jump straight to instructions for your role:</p>
           <ul class="check-list">
-            <li><a href="food-assistance.html">Beneficiaries &amp; Food Assistance</a></li>
+            <li><a href="food-assistance.html">Food Assistance</a></li>
             <li><a href="workers.html">For Workers</a></li>
             <li><a href="employers.html">For Employers</a></li>
             <li><a href="ngos.html">NGO Partners</a></li>
-            <li><a href="donors.html">Donors</a></li>
-            <li><a href="volunteers.html">Volunteers</a></li>
+            <li><a href="donors.html">Donations</a></li>
+            <li><a href="volunteers.html">Volunteer</a></li>
           </ul>
         </aside>
       </div>
@@ -228,30 +214,23 @@
   <footer class="site-footer">
   <div class="footer-horizon" aria-hidden="true">
     <svg viewBox="0 0 1440 160" preserveAspectRatio="none">
-      <!-- Atmospheric distant ridge -->
       <path d="M0,118 C180,82 340,98 520,66 C700,34 890,72 1080,58 C1240,46 1350,68 1440,86 L1440,160 L0,160 Z" fill="#4338ca" opacity="0.18"/>
       <circle cx="944" cy="40" r="30" fill="#6366f1" opacity="0.14"/>
       <g fill="#1b174a">
-        <!-- Rolling landscape horizon -->
         <path d="M0,128 C120,108 210,118 320,96 C430,74 520,56 640,78 C750,98 840,116 970,104 C1100,92 1210,74 1320,86 C1375,92 1415,102 1440,110 L1440,160 L0,160 Z"/>
-        <!-- Left community silhouettes & trees -->
         <circle cx="48" cy="108" r="14"/><rect x="46" y="114" width="4" height="20"/>
         <circle cx="78" cy="102" r="10"/><rect x="76" y="108" width="4" height="20"/>
         <rect x="112" y="96" width="22" height="34"/><rect x="138" y="88" width="18" height="42"/><rect x="160" y="102" width="16" height="28"/>
         <circle cx="230" cy="96" r="13"/><rect x="228" y="102" width="4" height="20"/>
         <circle cx="256" cy="90" r="9"/><rect x="254" y="96" width="4" height="20"/>
         <circle cx="348" cy="78" r="12"/><rect x="346" y="84" width="4" height="20"/>
-        <!-- Center community skyline & unity circle -->
         <rect x="650" y="54" width="20" height="58"/><rect x="676" y="64" width="16" height="48"/>
         <circle cx="732" cy="68" r="24" fill="none" stroke="#1b174a" stroke-width="3"/>
         <circle cx="732" cy="68" r="13" fill="none" stroke="#1b174a" stroke-width="2"/>
         <path d="M732 44v48M708 68h48M715 51l34 34M749 51l-34 34" stroke="#1b174a" stroke-width="2"/>
         <rect x="770" y="62" width="18" height="50"/><rect x="794" y="50" width="24" height="62"/><rect x="824" y="68" width="18" height="44"/>
         <rect x="848" y="76" width="22" height="36"/><rect x="876" y="64" width="16" height="48"/>
-        <!-- Rising community emblem -->
-        <circle cx="944" cy="40" r="16"/>
-        <path d="M936 56h16l-3 10h-10z"/>
-        <!-- Right community silhouettes & trees -->
+        <circle cx="944" cy="40" r="16"/><path d="M936 56h16l-3 10h-10z"/>
         <circle cx="1040" cy="84" r="12"/><rect x="1038" y="90" width="4" height="22"/>
         <circle cx="1068" cy="78" r="9"/><rect x="1066" y="84" width="4" height="22"/>
         <rect x="1114" y="64" width="22" height="40"/><rect x="1142" y="56" width="26" height="48"/><rect x="1174" y="72" width="18" height="32"/>

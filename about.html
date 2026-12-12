@@ -26,7 +26,7 @@
   <div class="site-header-wrap" id="top">
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Food2Work home">
-      <span class="brand-mark" aria-hidden="true">f<span>2</span>w</span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
       <span class="brand-wordmark">food<span>2</span>work</span>
       <span class="brand-badge">Pilot</span>
     </a>
@@ -128,89 +128,91 @@
 </dialog>
   
   <main id="main" tabindex="-1">
-    
-  <section class="page-hero">
-    <div class="wrap">
-      <nav aria-label="Breadcrumb">
-        <ol class="breadcrumbs">
-          <li><a href="index.html">Home</a></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">About</li>
-        </ol>
-      </nav>
-      <div class="page-hero-grid">
-        <div class="page-hero-copy">
-          <span class="kicker">The Initiative</span>
-          <h1 class="page-hero-title">About <em>Food2Work</em></h1>
-          <p class="lead">An India-first pilot platform designed to make food assistance and voluntary dignified work easier to reach, verify, and coordinate.</p>
-        </div>
-        <aside class="page-hero-card" aria-label="Quick context">
-          <span class="page-hero-card-label">Pilot Honesty</span>
-          <p>Food2Work is an active pilot. It does not claim NGO partnerships, certifications, patents, or endorsements that have not been formally established.</p>
-          <a class="btn btn-inverted" href="mission.html">Read Our Mission →</a>
-        </aside>
+    <section class="hero-centered">
+      <div class="wrap hero-centered-inner">
+        <nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    <li><a href="index.html">Home</a></li>
+    <li aria-hidden="true">/</li>
+    <li aria-current="page">About</li>
+  </ol>
+</nav>
+        <span class="kicker">The Initiative</span>
+        <h1 class="page-hero-title">Built to make food support and fair work <em>reach people cleanly.</em></h1>
+        <p class="lead">Food2Work is an original social impact pilot by <a href="https://www.itsairamkumar.com/" rel="noopener">A. Sairam Kumar Patro</a>—pairing two independent social tracks under one accountable software architecture.</p>
       </div>
-    </div>
-  </section>
+    </section>
+
     <section class="section">
-      <div class="wrap split-layout">
-        <div class="prose">
-          <h2>Why two tracks belong in one careful system</h2>
-          <p>Food2Work is an original social impact initiative by <a href="https://www.itsairamkumar.com/" rel="noopener">A. Sairam Kumar Patro</a>. It addresses two urgent realities side by side: households that cannot reliably access food, and people who want fair, transparent work but lack trusted pathways to find it.</p>
-          <p>Crucially, the two services are <strong>deliberately separate modules</strong>. Receiving food assistance never depends on registering as a worker or accepting a job. Work is always voluntary, and terms are always shown before anyone accepts an assignment.</p>
-
-          <h2>What works in the pilot today</h2>
-          <ul>
-            <li>Role-based accounts and session management for Beneficiaries, Workers, Employers, Donors, Volunteers, NGO staff, and Administrators.</li>
-            <li>Food assistance request submission, duplicate safeguards, and scoped review workflows.</li>
-            <li>Employer business verification, manpower job posting, worker applications, explicit offer acceptance, attendance verification, and ledger-tracked payment states.</li>
-            <li>Donation recording with manual admin verification and aggregated transparency totals.</li>
-            <li>NGO volunteer activity posting and community volunteer sign-up.</li>
-          </ul>
-
-          <h2>What is still on the roadmap</h2>
-          <p>Self-service password reset, email/OTP verification, in-app support tickets, inventory distribution screens, automated payment gateways, and volunteer hours certificates are planned for future iterations and are not yet live.</p>
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">System Flow</span>
+          <h2 class="section-title">How the pilot platform is structured</h2>
+          <p class="lead">Zero secrets in the browser, zero direct database access—every mutation passes through server-side role verification.</p>
         </div>
+        <div class="arch-flow">
+          <article class="arch-node"><span class="arch-node-tag">01 · Public Site</span><h3>Static HTML Shell</h3><p>Fast, crawlable pages explaining every track honestly before anyone creates an account.</p></article>
+          <article class="arch-node"><span class="arch-node-tag">02 · Web App</span><h3>Authenticated PWA</h3><p>Role-scoped forms and tables in <code>/app/</code> storing session tokens only in tab memory.</p></article>
+          <article class="arch-node"><span class="arch-node-tag">03 · Backend</span><h3>Apps Script API</h3><p>Validates roles, regional/NGO scope, idempotent requests, and lockout protections.</p></article>
+          <article class="arch-node"><span class="arch-node-tag">04 · Storage</span><h3>Scoped Sheet &amp; Logs</h3><p>Maintains records, append-only PaymentLedger, and AuditLogs for privileged actions.</p></article>
+        </div>
+      </div>
+    </section>
 
-        <aside class="aside-panel">
-          <h2>Architecture at a glance</h2>
-          <p>Public pages are static, lightweight HTML built for accessibility and speed. The authenticated <code>/app/</code> workspace communicates exclusively with a role-checked backend API.</p>
-          <div class="callout">
-            <strong>Data Integrity</strong>
-            <p>All privileged and state-changing actions are recorded in audit logs, and financial records use an append-only ledger.</p>
+    <section class="section section-surface">
+      <div class="wrap tracks-grid">
+        <article class="track-card">
+          <div class="track-card-body">
+            <span class="track-tag">Available Today in Pilot</span>
+            <h3>Verified working workflows</h3>
+            <ul class="check-list">
+              <li>Account registration, sign-in, session expiry, and role-based access control</li>
+              <li>Unconditional food assistance requests and regional/NGO scoped review</li>
+              <li>Employer verification, job posting, worker applications, offers, and attendance</li>
+              <li>Manual payment verification with PaymentLedger and reconciliation report</li>
+              <li>Donation reference recording, verification, and aggregated transparency totals</li>
+              <li>NGO volunteer activity posting and volunteer sign-up</li>
+            </ul>
           </div>
-          <a class="btn" href="how-it-works.html">See How It Works →</a>
-        </aside>
+          <a class="inline-link" href="app/">Try the Pilot App ↗</a>
+        </article>
+        <article class="track-card">
+          <div class="track-card-body">
+            <span class="track-tag">Honest Roadmap</span>
+            <h3>Not built yet</h3>
+            <p>Food2Work does not claim unestablished NGO partnerships, certifications, patents, or live integrations that are still planned:</p>
+            <ul class="check-list">
+              <li>Self-service password reset and email/OTP verification</li>
+              <li>In-app support ticket queue and notifications</li>
+              <li>Food distribution inventory and regional/NGO management screens</li>
+              <li>Automated payment gateway and volunteer hours certificates</li>
+            </ul>
+          </div>
+          <a class="inline-link" href="contact.html">Discuss the pilot →</a>
+        </article>
       </div>
     </section>
   </main>
   <footer class="site-footer">
   <div class="footer-horizon" aria-hidden="true">
     <svg viewBox="0 0 1440 160" preserveAspectRatio="none">
-      <!-- Atmospheric distant ridge -->
       <path d="M0,118 C180,82 340,98 520,66 C700,34 890,72 1080,58 C1240,46 1350,68 1440,86 L1440,160 L0,160 Z" fill="#4338ca" opacity="0.18"/>
       <circle cx="944" cy="40" r="30" fill="#6366f1" opacity="0.14"/>
       <g fill="#1b174a">
-        <!-- Rolling landscape horizon -->
         <path d="M0,128 C120,108 210,118 320,96 C430,74 520,56 640,78 C750,98 840,116 970,104 C1100,92 1210,74 1320,86 C1375,92 1415,102 1440,110 L1440,160 L0,160 Z"/>
-        <!-- Left community silhouettes & trees -->
         <circle cx="48" cy="108" r="14"/><rect x="46" y="114" width="4" height="20"/>
         <circle cx="78" cy="102" r="10"/><rect x="76" y="108" width="4" height="20"/>
         <rect x="112" y="96" width="22" height="34"/><rect x="138" y="88" width="18" height="42"/><rect x="160" y="102" width="16" height="28"/>
         <circle cx="230" cy="96" r="13"/><rect x="228" y="102" width="4" height="20"/>
         <circle cx="256" cy="90" r="9"/><rect x="254" y="96" width="4" height="20"/>
         <circle cx="348" cy="78" r="12"/><rect x="346" y="84" width="4" height="20"/>
-        <!-- Center community skyline & unity circle -->
         <rect x="650" y="54" width="20" height="58"/><rect x="676" y="64" width="16" height="48"/>
         <circle cx="732" cy="68" r="24" fill="none" stroke="#1b174a" stroke-width="3"/>
         <circle cx="732" cy="68" r="13" fill="none" stroke="#1b174a" stroke-width="2"/>
         <path d="M732 44v48M708 68h48M715 51l34 34M749 51l-34 34" stroke="#1b174a" stroke-width="2"/>
         <rect x="770" y="62" width="18" height="50"/><rect x="794" y="50" width="24" height="62"/><rect x="824" y="68" width="18" height="44"/>
         <rect x="848" y="76" width="22" height="36"/><rect x="876" y="64" width="16" height="48"/>
-        <!-- Rising community emblem -->
-        <circle cx="944" cy="40" r="16"/>
-        <path d="M936 56h16l-3 10h-10z"/>
-        <!-- Right community silhouettes & trees -->
+        <circle cx="944" cy="40" r="16"/><path d="M936 56h16l-3 10h-10z"/>
         <circle cx="1040" cy="84" r="12"/><rect x="1038" y="90" width="4" height="22"/>
         <circle cx="1068" cy="78" r="9"/><rect x="1066" y="84" width="4" height="22"/>
         <rect x="1114" y="64" width="22" height="40"/><rect x="1142" y="56" width="26" height="48"/><rect x="1174" y="72" width="18" height="32"/>

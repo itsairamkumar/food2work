@@ -1,0 +1,22 @@
+<script>
+(function(){
+  const $=id=>document.getElementById(id);let execUrl='';
+  const show=(t,ok)=>{const o=$('out');o.textContent=t;o.className=ok?'ok':'bad';};
+  $('check').onclick=()=>{
+    $('check').disabled=true;
+    google.script.run.withSuccessHandler(s=>{
+      $('v').textContent=s.version;$('sc').textContent=s.schema;$('db').textContent=s.dbReady?'Initialised':'Not initialised: run setup()';
+      $('url').textContent=s.execUrl||'Not deployed';execUrl=s.execUrl;$('check').disabled=false;show('Backend reachable.',true);
+    }).withFailureHandler(e=>{$('check').disabled=false;show('Check failed: '+e.message,false);}).healthStatus();
+  };
+  $('ping').onclick=async()=>{
+    if(!execUrl)return show('Run "Check backend" first.',false);
+    $('ping').disabled=true;
+    try{
+      const r=await fetch(execUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'system.health',requestId:'diag-'+Date.now()})});
+      show(JSON.stringify(await r.json(),null,2),true);
+    }catch(e){show('POST failed: '+e.message,false);}
+    $('ping').disabled=false;
+  };
+})();
+</script>

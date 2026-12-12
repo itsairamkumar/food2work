@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Food2Work · Backend diagnostics</title><?!= include('css') ?></head>
+<body>
+<header class="hero"><h1>Food2Work</h1><p>Backend diagnostics · internal use only</p></header>
+<main class="wrap">
+<section class="card"><h2>Status</h2>
+<dl><dt>Version</dt><dd id="v">—</dd><dt>Schema</dt><dd id="sc">—</dd><dt>Database</dt><dd id="db">—</dd><dt>/exec URL</dt><dd id="url">—</dd></dl>
+<button class="btn" id="check">Check backend</button> <button class="btn ghost" id="ping">Test API (POST)</button></section>
+<section class="card"><h2>Result</h2><pre id="out" aria-live="polite">No test run yet.</pre></section>
+</main><?!= include('appscript') ?></body></html>

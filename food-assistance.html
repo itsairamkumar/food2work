@@ -26,7 +26,7 @@
   <div class="site-header-wrap" id="top">
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Food2Work home">
-      <span class="brand-mark" aria-hidden="true">f<span>2</span>w</span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
       <span class="brand-wordmark">food<span>2</span>work</span>
       <span class="brand-badge">Pilot</span>
     </a>
@@ -128,41 +128,44 @@
 </dialog>
   
   <main id="main" tabindex="-1">
-    
-  <section class="page-hero">
-    <div class="wrap">
-      <nav aria-label="Breadcrumb">
-        <ol class="breadcrumbs">
-          <li><a href="index.html">Home</a></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">Food Assistance</li>
-        </ol>
-      </nav>
-      <div class="page-hero-grid">
-        <div class="page-hero-copy">
-          <span class="kicker">Unconditional Support</span>
-          <h1 class="page-hero-title">Food assistance, <em>without conditions.</em></h1>
-          <p class="lead">Request support with privacy and respect. You never need to register as a worker to ask for food assistance.</p>
+    <section class="page-hero">
+      <div class="wrap">
+        <nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    <li><a href="index.html">Home</a></li>
+    <li aria-hidden="true">/</li>
+    <li aria-current="page">Food Assistance</li>
+  </ol>
+</nav>
+        <div class="page-hero-grid">
+          <div class="page-hero-copy">
+            <span class="kicker">Unconditional Support</span>
+            <h1 class="page-hero-title">Food assistance, <em>without conditions.</em></h1>
+            <p class="lead">Ask for food support privately and respectfully. You never have to register as a worker or accept any employment to submit a request.</p>
+            <div class="hero-actions"><a class="btn" href="app/">Submit a Request in App ↗</a></div>
+          </div>
+          <aside class="preview-card" aria-label="Information collected for food requests">
+            <div class="preview-card-head"><strong>What a Request Asks For</strong><span class="preview-badge">Minimal Data</span></div>
+            <div class="preview-rows">
+              <div class="preview-row"><span>Region Identifier</span><strong>Required (e.g. Region ID)</strong></div>
+              <div class="preview-row"><span>Household Size</span><strong>Number of members</strong></div>
+              <div class="preview-row"><span>Essential Need</span><strong>Short description</strong></div>
+              <div class="preview-row"><span>NGO Identifier</span><strong>Optional</strong></div>
+            </div>
+            <div class="preview-foot">Shared only with authorised regional or NGO staff in scope.</div>
+          </aside>
         </div>
-        <aside class="page-hero-card" aria-label="Quick context">
-          <span class="page-hero-card-label">Dignity Guarantee</span>
-          <p>We collect only the details required to route your request to authorised regional or NGO staff in scope.</p>
-          <a class="btn btn-inverted" href="app/">Request in App ↗</a>
-        </aside>
       </div>
-    </div>
-  </section>
+    </section>
+
     <section class="section">
       <div class="wrap">
-        <div class="section-head">
-          <span class="kicker">Four Simple Steps</span>
-          <h2 class="section-title">How to submit a food assistance request</h2>
-        </div>
+        <div class="section-head"><span class="kicker">Request Lifecycle</span><h2 class="section-title">Four steps from request to distribution</h2></div>
         <ol class="pipeline-grid">
           <li class="pipeline-card"><span class="pipeline-index">01</span><h3>Create a Beneficiary account</h3><p>Sign up in the Food2Work app and choose <strong>Beneficiary</strong> as your role.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">02</span><h3>Submit your request</h3><p>Provide your Region ID, household size, what you need, and an optional NGO ID if known.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">03</span><h3>Scoped review</h3><p>An authorised regional administrator or NGO staff member reviews and approves or updates the request.</p></li>
-          <li class="pipeline-card"><span class="pipeline-index">04</span><h3>Partner distribution</h3><p>Approved support is allocated and distributed through an active partner organisation in your region.</p></li>
+          <li class="pipeline-card"><span class="pipeline-index">02</span><h3>Submit your request</h3><p>Enter your Region ID, household size, what you need, and an optional NGO ID.</p></li>
+          <li class="pipeline-card"><span class="pipeline-index">03</span><h3>Scoped review</h3><p>An authorised regional administrator or NGO staff member reviews the request.</p></li>
+          <li class="pipeline-card"><span class="pipeline-index">04</span><h3>Partner distribution</h3><p>Approved support is allocated and distributed through an active local NGO partner.</p></li>
         </ol>
       </div>
     </section>
@@ -171,48 +174,33 @@
       <div class="wrap split-layout">
         <div class="prose">
           <h2>Privacy &amp; independence</h2>
-          <p>You do not need to register as a worker, and declining work never affects food eligibility. Personal details are visible only to authorised staff scoped to your region or partner NGO.</p>
-          <div class="callout is-warning">
-            <strong>Pilot availability notice</strong>
-            <p>Distribution depends on NGO partners being active in your region, so availability will vary during the pilot stage.</p>
-          </div>
+          <p>Food assistance and employment live in separate modules. Declining work or not registering as a worker has zero impact on food assistance eligibility.</p>
+          <div class="callout is-warning"><strong>Pilot availability notice</strong><p>Distribution depends on NGO partners being active in your region, so availability will vary during the pilot stage.</p></div>
         </div>
-        <aside class="aside-panel">
-          <h2>Ready to request?</h2>
-          <p>Open the Food2Work app to submit a request or check the status of an existing one.</p>
-          <a class="btn" href="app/">Sign in / Register ↗</a>
-          <a class="inline-link" href="privacy.html">Read Privacy Policy →</a>
-        </aside>
+        <aside class="aside-panel"><h2>Check request status</h2><p>Sign in anytime to view whether your request is Pending or Approved.</p><a class="btn" href="app/">Open Food2Work App ↗</a><a class="inline-link" href="privacy.html">Read Privacy Policy →</a></aside>
       </div>
     </section>
   </main>
   <footer class="site-footer">
   <div class="footer-horizon" aria-hidden="true">
     <svg viewBox="0 0 1440 160" preserveAspectRatio="none">
-      <!-- Atmospheric distant ridge -->
       <path d="M0,118 C180,82 340,98 520,66 C700,34 890,72 1080,58 C1240,46 1350,68 1440,86 L1440,160 L0,160 Z" fill="#4338ca" opacity="0.18"/>
       <circle cx="944" cy="40" r="30" fill="#6366f1" opacity="0.14"/>
       <g fill="#1b174a">
-        <!-- Rolling landscape horizon -->
         <path d="M0,128 C120,108 210,118 320,96 C430,74 520,56 640,78 C750,98 840,116 970,104 C1100,92 1210,74 1320,86 C1375,92 1415,102 1440,110 L1440,160 L0,160 Z"/>
-        <!-- Left community silhouettes & trees -->
         <circle cx="48" cy="108" r="14"/><rect x="46" y="114" width="4" height="20"/>
         <circle cx="78" cy="102" r="10"/><rect x="76" y="108" width="4" height="20"/>
         <rect x="112" y="96" width="22" height="34"/><rect x="138" y="88" width="18" height="42"/><rect x="160" y="102" width="16" height="28"/>
         <circle cx="230" cy="96" r="13"/><rect x="228" y="102" width="4" height="20"/>
         <circle cx="256" cy="90" r="9"/><rect x="254" y="96" width="4" height="20"/>
         <circle cx="348" cy="78" r="12"/><rect x="346" y="84" width="4" height="20"/>
-        <!-- Center community skyline & unity circle -->
         <rect x="650" y="54" width="20" height="58"/><rect x="676" y="64" width="16" height="48"/>
         <circle cx="732" cy="68" r="24" fill="none" stroke="#1b174a" stroke-width="3"/>
         <circle cx="732" cy="68" r="13" fill="none" stroke="#1b174a" stroke-width="2"/>
         <path d="M732 44v48M708 68h48M715 51l34 34M749 51l-34 34" stroke="#1b174a" stroke-width="2"/>
         <rect x="770" y="62" width="18" height="50"/><rect x="794" y="50" width="24" height="62"/><rect x="824" y="68" width="18" height="44"/>
         <rect x="848" y="76" width="22" height="36"/><rect x="876" y="64" width="16" height="48"/>
-        <!-- Rising community emblem -->
-        <circle cx="944" cy="40" r="16"/>
-        <path d="M936 56h16l-3 10h-10z"/>
-        <!-- Right community silhouettes & trees -->
+        <circle cx="944" cy="40" r="16"/><path d="M936 56h16l-3 10h-10z"/>
         <circle cx="1040" cy="84" r="12"/><rect x="1038" y="90" width="4" height="22"/>
         <circle cx="1068" cy="78" r="9"/><rect x="1066" y="84" width="4" height="22"/>
         <rect x="1114" y="64" width="22" height="40"/><rect x="1142" y="56" width="26" height="48"/><rect x="1174" y="72" width="18" height="32"/>
