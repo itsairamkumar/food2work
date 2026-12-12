@@ -1,14 +1,102 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#312E81">
-<title>Food2Work App</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/images/icon-192.png"><link rel="stylesheet" href="assets/css/app.css"></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#312E81">
+  <title>Food2Work App | Work. Dignity. Opportunity.</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
 <body>
-<div id="offline" class="offline" hidden>You are offline. Records shown may be out of date and changes cannot be saved.</div>
-<section id="auth" hidden><div class="hero"><a class="back" href="../index.html">← Back to website</a><h1>Food2Work</h1><p>Work. Dignity. Opportunity.</p></div><div id="auth-box" class="auth"></div></section>
-<div id="shell" hidden>
-<header class="bar"><a class="brand" href="../index.html" title="Back to website">Food2Work</a><a class="bar-link" href="../index.html">Website</a><span id="who"></span><button class="btn ghost sm" id="out" type="button">Sign out</button></header>
-<div class="layout"><nav id="nav" aria-label="Main"></nav><main id="main"></main></div>
-</div>
-<footer class="foot"><p><a href="../index.html">Home</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a> · <a href="../contact.html">Contact</a></p>© 2026 Food2Work. An Original Social Impact Initiative by A. Sairam Kumar Patro.</footer>
-<div id="toasts" aria-live="polite"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/app.js" defer></script>
-</body></html>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <div id="offline" class="offline" role="status" hidden>
+    You are currently offline. Records shown may be out of date and changes cannot be saved until your connection returns.
+  </div>
+
+  <section id="auth" class="auth-shell" hidden aria-label="Authentication">
+    <div class="auth-brand-panel">
+      <div class="auth-brand-top">
+        <a class="auth-back" href="../index.html">← Back to Food2Work website</a>
+        <div class="auth-logo">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
+          <span>food<span>2</span>work</span>
+        </div>
+        <h1>Work. Dignity.<br><em>Opportunity.</em></h1>
+        <p class="auth-lead">Access your role-scoped workspace for food assistance, voluntary work, manpower verification, donations, or volunteering.</p>
+      </div>
+      <ul class="auth-safeguards">
+        <li>Food assistance is never conditional on working.</li>
+        <li>Work terms and pay (₹) are shown before acceptance.</li>
+        <li>UPI PINs, card codes, and banking passwords are never requested.</li>
+      </ul>
+    </div>
+
+    <div class="auth-form-panel">
+      <div id="auth-box" class="auth-card"></div>
+      <p class="auth-legal">
+        By signing in or registering, you agree to our
+        <a href="../terms.html">Terms</a> and <a href="../privacy.html">Privacy Policy</a>.
+      </p>
+    </div>
+  </section>
+
+  <div id="shell" class="app-shell" hidden>
+    <header class="app-bar">
+      <div class="app-bar-left">
+        <button id="app-sidebar-toggle" class="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar to icons">
+          <span class="toggle-square" aria-hidden="true">
+            <svg class="icon-menu" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round"/></svg>
+            <svg class="icon-close" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"/></svg>
+          </span>
+          <span class="sidebar-toggle-label">Collapse</span>
+        </button>
+        <a class="app-brand" href="../index.html" title="Back to website">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
+          <span class="brand-wordmark">food<span>2</span>work</span>
+        </a>
+        <a class="bar-link" href="../index.html">Public Site ↗</a>
+      </div>
+      <div class="app-bar-right">
+        <div id="who" class="who-pill" aria-live="polite"></div>
+        <button class="btn ghost sm" id="out" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <div class="app-layout">
+      <aside id="app-sidebar" class="app-sidebar" aria-label="Workspace navigation">
+        <div class="app-sidebar-inner">
+          <div class="app-sidebar-head">
+            <span class="app-sidebar-title">Workspace</span>
+            <button id="app-sidebar-close" class="sidebar-close-btn" type="button" aria-label="Close navigation menu">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <nav id="nav" class="app-nav" aria-label="Dashboard sections"></nav>
+        </div>
+      </aside>
+      <div id="app-scrim" class="app-scrim" hidden></div>
+      <main id="main" class="app-main" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <footer class="app-foot">
+    <div class="app-foot-links">
+      <a href="../index.html">Home</a>
+      <a href="../how-it-works.html">How It Works</a>
+      <a href="../privacy.html">Privacy</a>
+      <a href="../terms.html">Terms</a>
+      <a href="../contact.html">Contact</a>
+    </div>
+    <small>&copy; 2026 Food2Work. An Original Social Impact Initiative by A. Sairam Kumar Patro.</small>
+  </footer>
+
+  <div id="toasts" class="toast-stack" aria-live="polite" aria-label="Status notifications"></div>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

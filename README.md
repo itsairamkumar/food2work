@@ -81,7 +81,7 @@ Responses: `{ "success": true, "message": "OK", "data": { }, "requestId": "..." 
 
 1. Put the repository contents on GitHub and enable Pages from the `main` branch, root folder.
 2. Edit `app/assets/js/config.js` and set `API_URL` to your `/exec` URL.
-3. Replace `https://YOUR-USERNAME.github.io/Food2Work` with your real Pages URL in all `.html` files, `sitemap.xml` and `robots.txt`.
+3. The public Pages URL is `https://itsairamkumar.github.io/food2work`; update canonicals, sitemap and robots.txt if a custom domain is configured.
 4. Open `/app/` and sign in with the bootstrap administrator.
 
 ### 3. Create staff accounts
@@ -111,7 +111,7 @@ Roles: `Regional Administrator` (needs `regionId`), `NGO Administrator` and `NGO
 ## PWA and SEO
 
 - `/app/` has a manifest and a service worker that caches only the static shell. The public site has its own worker for public pages. Icons are placeholders; replace them with real artwork.
-- Public pages have unique titles and descriptions, canonical URLs, Open Graph tags, a sitemap and `robots.txt` (which disallows `/app/`). The app is `noindex`. There is no Search Console verification tag yet.
+- Public pages have unique titles and descriptions, canonical URLs, Open Graph and Twitter tags, a sitemap and `robots.txt`. The app is `noindex` and is crawlable so search engines can read that directive. There is no Search Console verification tag yet.
 - No ranking or indexing is promised.
 
 ## Testing
