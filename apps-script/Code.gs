@@ -1,6 +1,6 @@
 /** Food2Work backend (Apps Script V8). Run setup() once from the editor, then deploy as Web App (Execute as: Me, Access: Anyone). */
-const CFG = { VERSION: '0.1.0', SCHEMA: 1, SESSION_H: 12, MAX_FAILS: 5, CLIENT_RATE: 550, LOCK_S: 900, ROUNDS: 2000, FAST_ROUNDS: 600,
-  CACHE_TTL: 120, MAX_CACHE_BYTES: 90000,
+const CFG = { VERSION: '0.2.0', SCHEMA: 1, SESSION_H: 12, MAX_FAILS: 5, CLIENT_RATE: 550, LOCK_S: 900, ROUNDS: 2000, FAST_ROUNDS: 600,
+  CACHE_TTL: 300, MAX_CACHE_BYTES: 90000,
   PUBLIC_ROLES: ['Worker', 'Beneficiary', 'Donor', 'Volunteer', 'Employer / Business'],
   STAFF_ROLES: ['Regional Administrator', 'NGO Administrator', 'NGO Staff'] };
 
@@ -167,7 +167,9 @@ function initDb_() {
     const report = [];
     Object.keys(SCHEMA).forEach(n => {
       let sh = ss.getSheetByName(n);
-      if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).setNumberFormat('@'); report.push('created ' + n); }
+      // Keep text-only cells (protects IDs and user text) but format only schema
+      // columns, not every unused default column in every new sheet.
+      if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, sh.getMaxRows(), SCHEMA[n].length).setNumberFormat('@'); report.push('created ' + n); }
       const cur = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
       const missing = SCHEMA[n].filter(c => cur.indexOf(c) < 0);
       if (missing.length) { sh.getRange(1, cur.length + 1, 1, missing.length).setValues([missing]); report.push(n + ' +' + missing.join(',')); }
@@ -214,30 +216,61 @@ function headers_(n) {
 }
 function invalidate_(n) {
   delete _memRows[n];
-  try { CacheService.getScriptCache().remove('tbl_' + n); } catch (e) {}
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.remove('tbl2_' + n);
+    cache.remove('tbl_' + n); // retire the pre-packed cache key during rollout
+  } catch (e) {}
 }
 const NO_TBL_CACHE = { AuditLogs: 1, SystemLogs: 1 };
+function rowObjects_(h, matrix) {
+  return matrix.map((r, i) => {
+    const o = { _row: i + 2 };
+    for (let j = 0; j < h.length; j++) o[h[j]] = r[j] === undefined ? '' : String(r[j]);
+    return o;
+  });
+}
+function utf8Bytes_(s) {
+  let size = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) size++;
+    else if (c < 0x800) size += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff) { size += 4; i++; }
+    else size += 3;
+    if (size >= CFG.MAX_CACHE_BYTES) return size;
+  }
+  return size;
+}
 function rows_(n) {
   if (_memRows[n]) return _memRows[n];
   const cache = !NO_TBL_CACHE[n] ? CacheService.getScriptCache() : null;
   if (cache) {
-    const hit = cache.get('tbl_' + n);
-    if (hit) { _memRows[n] = JSON.parse(hit); return _memRows[n]; }
+    const key = 'tbl2_' + n, hit = cache.get(key);
+    if (hit) {
+      try {
+        const packed = JSON.parse(hit), h = packed[0], matrix = packed[1];
+        if (Array.isArray(h) && Array.isArray(matrix)) {
+          _headers[n] = h.map(String);
+          _memRows[n] = rowObjects_(_headers[n], matrix);
+          return _memRows[n];
+        }
+      } catch (e) {}
+      try { cache.remove(key); } catch (e) {}
+    }
   }
   const v = sheet_(n).getDataRange().getValues();
   if (!v.length) return [];
   const h = v.shift().map(String);
   _headers[n] = h;
-  const out = v.map((r, i) => {
-    const o = { _row: i + 2 };
-    for (let j = 0; j < h.length; j++) o[h[j]] = r[j] === undefined ? '' : String(r[j]);
-    return o;
-  });
+  const out = rowObjects_(h, v);
   _memRows[n] = out;
   if (cache) {
     try {
-      const s = JSON.stringify(out);
-      if (s.length < CFG.MAX_CACHE_BYTES) cache.put('tbl_' + n, s, CFG.CACHE_TTL);
+      // Store the header once and each row as a compact value array. This fits
+      // substantially more rows under CacheService's per-item byte limit.
+      const packed = JSON.stringify([h, v.map(r => h.map((_, j) => r[j] === undefined ? '' : String(r[j])))]);
+      if (utf8Bytes_(packed) < CFG.MAX_CACHE_BYTES) cache.put('tbl2_' + n, packed, CFG.CACHE_TTL);
     } catch (e) {}
   }
   return out;
@@ -246,8 +279,13 @@ function appendBatch_(n, list) {
   if (!list.length) return;
   const sh = sheet_(n), h = headers_(n);
   const matrix = list.map(o => h.map(k => o[k] === undefined ? '' : String(o[k])));
-  const startRow = Math.max(sh.getLastRow(), 1) + 1;
-  sh.getRange(startRow, 1, matrix.length, h.length).setValues(matrix);
+  // Most writes are one row. appendRow avoids a separate getLastRow() call;
+  // keep the contiguous setValues path for the few multi-row ledger writes.
+  if (matrix.length === 1) sh.appendRow(matrix[0]);
+  else {
+    const startRow = Math.max(sh.getLastRow(), 1) + 1;
+    sh.getRange(startRow, 1, matrix.length, h.length).setValues(matrix);
+  }
   invalidate_(n);
 }
 function append_(n, o) { appendBatch_(n, [o]); }
@@ -299,10 +337,12 @@ function register_(p) {
   const email = str_(p.email, 120).toLowerCase(), pw = String(p.password || ''), name = str_(p.name, 80), role = String(p.role || '');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pw.length < 10 || pw.length > 128 || !name) throw err_('VALIDATION_ERROR', 'Valid name, email and a password of 10+ characters are required');
   if (CFG.PUBLIC_ROLES.indexOf(role) < 0) throw err_('VALIDATION_ERROR', 'Invalid role'); // privileged roles can never be self-assigned
+  if (rows_('Users').some(u => u.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to register with these details');
+  const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
   return withLock_(() => {
     if (rows_('Users').some(u => u.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to register with these details');
-    const id = nextId_('USER'), salt = Utilities.getUuid(), t = now_();
-    append_('Users', { id, email, pwHash: hash_(pw, salt), salt, name, phone: str_(p.phone, 20), role, regionId: str_(p.regionId, 40), status: 'Active', createdAt: t, updatedAt: t });
+    const id = nextId_('USER'), t = now_();
+    append_('Users', { id, email, pwHash, salt, name, phone: str_(p.phone, 20), role, regionId: str_(p.regionId, 40), status: 'Active', createdAt: t, updatedAt: t });
     audit_({ id, role }, 'auth.register', 'Users', id, '');
     return { id, status: 'Active' };
   });
@@ -343,20 +383,15 @@ function logout_(p, u, req) {
   CacheService.getScriptCache().remove('s_' + th);
   audit_(u, 'auth.logout', 'Users', u.id, ''); return {};
 }
-/** Editor-only: set Script Properties BOOTSTRAP_EMAIL and BOOTSTRAP_PASSWORD, run this, and the password property is deleted afterwards. */
-function createAdminNow() {
-  const email = 'a.sairam.edu@gmail.com';
-  const pw = 'FoodWork#2026!';
-  PropertiesService.getScriptProperties().setProperties({ BOOTSTRAP_EMAIL: email, BOOTSTRAP_PASSWORD: pw });
-  bootstrapAdmin();
-}
 function bootstrapAdmin() {
   const pr = PropertiesService.getScriptProperties(), email = (pr.getProperty('BOOTSTRAP_EMAIL') || '').toLowerCase(), pw = pr.getProperty('BOOTSTRAP_PASSWORD');
   if (!email || !pw || pw.length < 12) throw new Error('Set BOOTSTRAP_EMAIL and BOOTSTRAP_PASSWORD (12+ chars) first');
+  if (rows_('Users').some(u => u.role === 'Super Administrator')) throw new Error('Super Administrator already exists');
+  const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
   withLock_(() => {
     if (rows_('Users').some(u => u.role === 'Super Administrator')) throw new Error('Super Administrator already exists');
-    const id = nextId_('USER'), salt = Utilities.getUuid(), t = now_();
-    append_('Users', { id, email, pwHash: hash_(pw, salt), salt, name: 'Super Administrator', role: 'Super Administrator', status: 'Active', createdAt: t, updatedAt: t });
+    const id = nextId_('USER'), t = now_();
+    append_('Users', { id, email, pwHash, salt, name: 'Super Administrator', role: 'Super Administrator', status: 'Active', createdAt: t, updatedAt: t });
     audit_({ id, role: 'Super Administrator' }, 'bootstrap', 'Users', id, '');
   });
   pr.deleteProperty('BOOTSTRAP_PASSWORD');
@@ -366,10 +401,12 @@ function createStaff_(p, u) {
   if (CFG.STAFF_ROLES.indexOf(role) < 0 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pw.length < 12) throw err_('VALIDATION_ERROR', 'Invalid staff details');
   const region = str_(p.regionId, 40), ngo = str_(p.ngoId, 40);
   if ((role === 'Regional Administrator' && !region) || (role !== 'Regional Administrator' && !ngo)) throw err_('VALIDATION_ERROR', 'Region or NGO scope is required');
+  if (rows_('Users').some(x => x.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to create this account');
+  const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
   return withLock_(() => {
     if (rows_('Users').some(x => x.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to create this account');
-    const id = nextId_('USER'), salt = Utilities.getUuid(), t = now_();
-    append_('Users', { id, email, pwHash: hash_(pw, salt), salt, name: str_(p.name, 80), role, regionId: region, ngoId: ngo, status: 'Active', createdAt: t, updatedAt: t });
+    const id = nextId_('USER'), t = now_();
+    append_('Users', { id, email, pwHash, salt, name: str_(p.name, 80), role, regionId: region, ngoId: ngo, status: 'Active', createdAt: t, updatedAt: t });
     audit_(u, 'admin.createStaff', 'Users', id, role); return { id, role };
   });
 }
@@ -666,19 +703,4 @@ function actRoster_(p, u) {
   if (!a || !(u.role === 'Super Administrator' || (!!u.ngoId && a.ngoId === u.ngoId))) throw err_('NOT_FOUND', 'Not found');
   const vs = {}, us = {}; rows_('Volunteers').forEach(v => vs[v.id] = v); rows_('Users').forEach(x => us[x.id] = x);
   return rows_('VolunteerActivities').filter(x => x.kind === 'Join' && x.activity === a.id).map(x => { const v = vs[x.volunteerId] || {}; return { name: (us[v.userId] || {}).name, city: v.city, skills: v.skills, status: x.status }; });
-}
-function fixAdmin() {
-  const email = 'a.sairam.edu@gmail.com';
-  const pw = 'FoodWork#2026!';
-  const users = rows_('Users');
-  console.log(users.map(u => '[' + u.email + '] | ' + u.role + ' | ' + u.status).join('\n'));
-  const want = email.trim().toLowerCase();
-  const u = users.find(x => x.role === 'Super Administrator') || users.find(x => x.email.trim().toLowerCase() === want);
-  if (!u) throw new Error('No Super Administrator found. Run createAdminNow first.');
-  const sheet = sheet_('Users');
-  sheet.getRange(u._row, 1, 1, 12).setNumberFormat('@');
-  const salt = Utilities.getUuid();
-  update_('Users', u._row, { email: want, pwHash: hash_(pw, salt), salt: salt, status: 'Active', updatedAt: now_() });
-  const v = rows_('Users').find(x => x.id === u.id);
-  console.log('Email now: ' + v.email + ' | status: ' + v.status + ' | password stored correctly: ' + verifyPw_(pw, v.salt, v.pwHash));
 }

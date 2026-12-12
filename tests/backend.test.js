@@ -1,4 +1,5 @@
 const vm = require('vm'), fs = require('fs'), crypto = require('crypto');
+let lockDepth = 0, digestCallsUnderLock = 0;
 const mkSheet = () => { const d = []; const sh = { d,
   getLastColumn: () => d.reduce((m, r) => Math.max(m, r.length), 0), getLastRow: () => d.length, getMaxRows: () => 1000, getMaxColumns: () => 26, setFrozenRows() {},
   getDataRange: () => ({ getValues: () => d.map(r => r.slice()) }), appendRow: r => { d.push(r.slice()); },
@@ -11,8 +12,8 @@ const sb = { console,
   SpreadsheetApp: { create: n => { const sheets = { Sheet1: mkSheet() }, id = 'ss' + Object.keys(dbs).length; dbs[id] = { getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => sheets[n] = mkSheet(), getSheets: () => Object.values(sheets), deleteSheet: s => { for (const k in sheets) if (sheets[k] === s) delete sheets[k]; }, sheets }; return dbs[id]; }, openById: id => dbs[id] },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-  Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, t) => crypto.createHash('sha256').update(t).digest(), base64Encode: b => Buffer.from(b).toString('base64') } };
+  LockService: { getScriptLock: () => ({ waitLock() { lockDepth++; }, releaseLock() { lockDepth--; } }) },
+  Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, t) => { if (lockDepth) digestCallsUnderLock++; return crypto.createHash('sha256').update(t).digest(); }, base64Encode: b => Buffer.from(b).toString('base64') } };
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../apps-script/Code.gs'), 'utf8'), sb);
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL:', m)); };
 const call = (action, payload = {}, token) => sb.handle_({ action, requestId: crypto.randomUUID(), token, payload });
@@ -97,6 +98,9 @@ const good = (r, m) => { ok(r.success, m + ' -> ' + JSON.stringify(r).slice(0, 1
   for (let i = 0; i < 5; i++) login('wk@x.org', 'wrongpass'); err(login('wk@x.org'), 'RATE_LIMITED', 'lockout after 5 failures');
   err(call('nope', {}), 'UNKNOWN_ACTION', 'unknown action');
   const logs = dbs.ss0.sheets.AuditLogs.d.length - 1; ok(logs > 20, 'audit logs written: ' + logs);
+  ok(digestCallsUnderLock === 0, 'password hashing stays outside the shared write lock');
+  const packedUsers = JSON.parse(cache.get('tbl2_Users') || 'null');
+  ok(!!packedUsers && Array.isArray(packedUsers[0]) && Array.isArray(packedUsers[1]), 'user rows use compact cache representation');
   console.log(`passed ${pass}, failed ${fail}`);
 })();
 function await0(x) { return x; }

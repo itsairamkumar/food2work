@@ -131,34 +131,21 @@
     }, { passive: true });
   }
 
-  /* Accessible Dual-Track Blueprint tabs */
-  document.querySelectorAll('[role="tablist"]').forEach((list) => {
-    const tabs = [...list.querySelectorAll('[role="tab"]')];
-    const activate = (tab, moveFocus = false) => {
-      tabs.forEach((t) => {
-        const selected = t === tab;
-        t.setAttribute('aria-selected', String(selected));
-        t.tabIndex = selected ? 0 : -1;
-        const panelId = t.getAttribute('aria-controls');
-        const panel = panelId ? document.getElementById(panelId) : null;
-        if (panel) panel.hidden = !selected;
-      });
-      if (moveFocus) tab.focus();
-    };
-
-    tabs.forEach((tab, idx) => {
-      tab.addEventListener('click', () => activate(tab));
-      tab.addEventListener('keydown', (event) => {
-        let next = null;
-        if (event.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
-        else if (event.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
-        else if (event.key === 'Home') next = tabs[0];
-        else if (event.key === 'End') next = tabs[tabs.length - 1];
-        if (next) {
-          event.preventDefault();
-          activate(next, true);
-        }
+  /* Compact, switchable tracks for short mobile viewports */
+  const homeHero = document.querySelector('.home-hero');
+  const mobileTrackButtons = [...document.querySelectorAll('.mobile-track-tabs [data-track]')];
+  if (homeHero && mobileTrackButtons.length) {
+    mobileTrackButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const selectedId = button.getAttribute('aria-controls');
+        mobileTrackButtons.forEach((tab) => {
+          const selected = tab === button;
+          tab.setAttribute('aria-pressed', String(selected));
+        });
+        homeHero.querySelectorAll('.home-panel').forEach((panel) => {
+          panel.classList.toggle('is-active', panel.id === selectedId);
+        });
       });
     });
-  });
+  }
 })();

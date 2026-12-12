@@ -33,9 +33,11 @@ apps-script/           the four Apps Script files (see below)
 tests/                 backend test using an in-memory mock of Google services
 ```
 
+`apps-script/` is the backend source of truth in this repository. `tests/backend.test.js` loads `apps-script/Code.gs` directly, so backend changes should be made here before syncing the four files to the deployed Apps Script project. Do not keep a second, divergent copy of the backend under `app/` or the site root.
+
 The public pages sit in the repository **root**, not `/docs`, because GitHub Pages serves a single folder and `/app/` must be served too.
 
-## The four Apps Script files
+## Apps Script source and workflow
 
 | File | Role |
 |---|---|
@@ -45,6 +47,8 @@ The public pages sit in the repository **root**, not `/docs`, because GitHub Pag
 | `appscript.html` | Client script for the diagnostics page |
 
 Do not add other `.gs` or `.html` files to the Apps Script project.
+
+For each backend change, edit the corresponding source in `apps-script/`, run the backend checks below from the repository root, then sync all four files to the Apps Script project and create a new Web App deployment version. `setup()` is only needed for first-time setup or schema changes; routine code deployments do not require rebuilding the database.
 
 ## Automatic database
 
@@ -77,6 +81,8 @@ Responses: `{ "success": true, "message": "OK", "data": { }, "requestId": "..." 
 5. Copy the `/exec` URL. Open `<exec URL>?action=ping`; you should see `{"success":true,...}`.
 6. After every code change, create a **new version** of the deployment; saving alone does not update `/exec`.
 
+The Apps Script diagnostics page's **Test API (POST)** measures the browser-observed round trip for `system.health` and shows the response. Compare a cold first call with subsequent calls; this is end-to-end latency, not a server-only benchmark.
+
 ### 2. GitHub Pages
 
 1. Put the repository contents on GitHub and enable Pages from the `main` branch, root folder.
@@ -100,7 +106,7 @@ Roles: `Regional Administrator` (needs `regionId`), `NGO Administrator` and `NGO
 ## Authentication, RBAC and security
 
 - Passwords are salted and iterated SHA-256 (Apps Script has no bcrypt/argon2). Tune `CFG.ROUNDS` against login latency.
-- Sessions use random tokens; only a hash is stored. They expire after 12 hours and are revoked on logout. Session and role data is cached for 5 minutes, so a deactivation can take up to 5 minutes to apply.
+- Sessions use random tokens; only a hash is stored. They expire after 12 hours and are revoked on logout. Session and role data is cached for 5 minutes, so a deactivation can take up to 5 minutes to apply. Table reads are also cached for up to 5 minutes and app-managed writes invalidate the affected table immediately; direct spreadsheet edits may take up to 5 minutes to appear.
 - Five failed logins lock an email for 15 minutes.
 - Every protected action is authorised on the server by role, and scoped by region or NGO where relevant. Public registration can never assign a privileged role.
 - Privileged and state-changing operations are written to `AuditLogs`. Payment history is append-only in `PaymentLedger`.
@@ -116,7 +122,7 @@ Roles: `Regional Administrator` (needs `regionId`), `NGO Administrator` and `NGO
 
 ## Testing
 
-Backend logic (103 checks across RBAC, workflows, payments, donations, volunteers, lockout and idempotent setup):
+Backend logic (105 checks across RBAC, workflows, payments, donations, volunteers, lockout, idempotent setup, compact caching and lock contention; loads the source from `apps-script/Code.gs`):
 
 ```
 node tests/backend.test.js

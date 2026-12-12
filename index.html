@@ -21,7 +21,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Food2Work","url":"https://itsairamkumar.github.io/food2work/","slogan":"Work. Dignity. Opportunity.","founder":{"@type":"Person","name":"A. Sairam Kumar Patro","url":"https://www.itsairamkumar.com/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Food2Work","url":"https://itsairamkumar.github.io/food2work/","description":"India-first social impact pilot connecting unconditional food assistance and voluntary dignified work."}</script>
 </head>
-<body>
+<body class="home-page">
   <a class="skip-link" href="#main">Skip to main content</a>
   <div class="site-header-wrap" id="top">
   <header class="site-header">
@@ -34,15 +34,12 @@
     <nav class="site-nav" aria-label="Primary">
       <ul class="nav-dock">
         <li><a class="nav-pill" href="index.html" aria-current="page">Home</a></li>
-        <li><a class="nav-pill" href="food-assistance.html">Food Support</a></li>
+        <li><a class="nav-pill" href="food-assistance.html">Food Assistance</a></li>
         <li><a class="nav-pill" href="employment.html">Employment</a></li>
         <li><a class="nav-pill" href="how-it-works.html">How It Works</a></li>
-        <li>
-          <button id="explore-trigger" class="nav-pill" type="button" aria-expanded="false" aria-controls="explore-panel">
-            <span>Explore</span>
-            <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </li>
+        <li><a class="nav-pill" href="donors.html">Transparency</a></li>
+        <li><a class="nav-pill" href="about.html">About</a></li>
+        <li><button id="explore-trigger" class="nav-pill" type="button" aria-expanded="false" aria-controls="explore-panel"><span>Explore</span><svg class="nav-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
       </ul>
 
       <div id="explore-panel" class="mega-panel" hidden>
@@ -73,7 +70,7 @@
 
     <div class="header-actions">
       <a class="nav-cta" href="app/">
-        <span>Open <span class="nav-cta-text-full">App</span></span>
+        <span>Launch App</span>
         <span aria-hidden="true">↗</span>
       </a>
       <button class="menu-toggle" type="button" aria-controls="mobile-sheet" aria-expanded="false" aria-label="Open navigation menu">
@@ -128,269 +125,71 @@
 </dialog>
   
   <main id="main" tabindex="-1">
-    <section class="home-hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <div class="hero-pill">
-            <span class="hero-pill-dot" aria-hidden="true"></span>
-            <span>India-First Social Impact Pilot</span>
+    <section class="home-hero" aria-label="Food2Work independent support tracks">
+      <div class="mobile-track-tabs" aria-label="Choose a track">
+        <button type="button" data-track="food" aria-controls="track-food" aria-pressed="true">Food Assistance</button>
+        <button type="button" data-track="work" aria-controls="track-work" aria-pressed="false">Voluntary Work</button>
+      </div>
+      <div class="home-split">
+        <article id="track-food" class="home-panel panel-food is-active">
+          <span class="panel-index" aria-hidden="true">01</span>
+          <div class="panel-content">
+            <span class="track-label">Track 01 · Unconditional Food Assistance</span>
+            <h1>Food with dignity.</h1>
+            <p class="panel-intro">Unconditional, privacy-first food assistance — completely independent and never tied to work.</p>
+            <span class="assurance-chip"><span aria-hidden="true">✓</span> Zero Work Obligation <i>·</i> Dignity Guaranteed</span>
+            <ol class="journey-list">
+              <li><span class="journey-num">01</span><span><strong>Beneficiary Request</strong><small>Fast, anonymous registration by household</small></span></li>
+              <li><span class="journey-num">02</span><span><strong>Scoped NGO Review</strong><small>No arbitrary conditions or intrusive checks</small></span></li>
+              <li><span class="journey-num">03</span><span><strong>Local Partner Allocation</strong><small>Direct regional dispatch network</small></span></li>
+              <li><span class="journey-num">04</span><span><strong>Dignified Fulfilment</strong><small>Zero-cost food packs delivered respectfully</small></span></li>
+            </ol>
+            <a class="panel-cta food-cta" href="food-assistance.html">Request Food Assistance <span aria-hidden="true">→</span></a>
           </div>
-          <h1 class="hero-title">Food with <em>dignity.</em><br>Work by choice.</h1>
-          <p class="hero-lead">Food2Work brings unconditional food assistance and transparent, voluntary employment into one accountable platform — serving households, workers, employers, NGOs, donors, and volunteers without ever tying food to work.</p>
-          <div class="hero-actions">
-            <a class="btn" href="app/">Launch Food2Work App <span aria-hidden="true">↗</span></a>
-            <a class="btn btn-outline" href="how-it-works.html">Explore How It Works <span aria-hidden="true">→</span></a>
+        </article>
+        <article id="track-work" class="home-panel panel-work">
+          <span class="panel-index" aria-hidden="true">02</span>
+          <div class="panel-content">
+            <span class="track-label">Track 02 · Voluntary Employment</span>
+            <h2>Work by choice.</h2>
+            <p class="panel-intro">Verified daily-wage opportunities with fair, direct, transparent payout terms.</p>
+            <span class="assurance-chip payout-chip">₹550 / Day Guaranteed Payout</span>
+            <ol class="journey-list">
+              <li><span class="journey-num">01</span><span><strong>Employer Verification</strong><small>Registered organizations &amp; daily tasks</small></span></li>
+              <li><span class="journey-num">02</span><span><strong>Transparent Daily Offers</strong><small>Exact terms &amp; location shown upfront</small></span></li>
+              <li><span class="journey-num">03</span><span><strong>Daily Attendance Check</strong><small>Digital check-in with zero delay</small></span></li>
+              <li><span class="journey-num">04</span><span><strong>Ledger-Verified Payout</strong><small>Direct ₹550 payout via append-only ledger</small></span></li>
+            </ol>
+            <a class="panel-cta work-cta" href="employment.html">Explore Voluntary Work <span aria-hidden="true">→</span></a>
           </div>
-          <ul class="hero-guarantees">
-            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10.5l4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Food never conditional on work</span></li>
-            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10.5l4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pay &amp; hours shown up front</span></li>
-            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10.5l4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Role-scoped audit logging</span></li>
-          </ul>
-        </div>
-
-        <div class="blueprint-wrap">
-          <div class="blueprint-card">
-            <div class="blueprint-tabs" role="tablist" aria-label="Food2Work platform tracks">
-              <button class="blueprint-tab" id="tab-food" type="button" role="tab" aria-selected="true" aria-controls="panel-food" tabindex="0">01 · Food Assistance</button>
-              <button class="blueprint-tab" id="tab-work" type="button" role="tab" aria-selected="false" aria-controls="panel-work" tabindex="-1">02 · Voluntary Work</button>
-            </div>
-            <div id="panel-food" role="tabpanel" aria-labelledby="tab-food">
-              <div class="blueprint-banner">
-                <div>
-                  <div class="blueprint-banner-title">Unconditional Food Track</div>
-                  <div class="blueprint-banner-sub">Privacy-first household requests reviewed in regional scope</div>
-                </div>
-                <span class="blueprint-badge">Separate from work</span>
-              </div>
-              <ol class="blueprint-steps">
-                <li class="blueprint-step"><span class="step-num">01</span><div class="step-text"><strong>Beneficiary Request</strong><span>Submit household size, region ID, and essential need in minutes.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">02</span><div class="step-text"><strong>Scoped Review</strong><span>Authorised regional or NGO staff verify requests strictly within scope.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">03</span><div class="step-text"><strong>Partner Allocation</strong><span>Approved requests are matched with active regional NGO distribution.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">04</span><div class="step-text"><strong>Respectful Fulfilment</strong><span>Zero employment obligation, zero public exposure of personal details.</span></div></li>
-              </ol>
-              <div class="blueprint-foot">
-                <span>Availability depends on active regional NGOs.</span>
-                <a class="inline-link" href="food-assistance.html">Read food support guide →</a>
-              </div>
-            </div>
-            <div id="panel-work" role="tabpanel" aria-labelledby="tab-work" hidden>
-              <div class="blueprint-banner">
-                <div>
-                  <div class="blueprint-banner-title">Voluntary Employment Track</div>
-                  <div class="blueprint-banner-sub">Verified employers, explicit offers, and ledger-tracked payouts</div>
-                </div>
-                <span class="blueprint-badge">Terms shown first</span>
-              </div>
-              <ol class="blueprint-steps">
-                <li class="blueprint-step"><span class="step-num">01</span><div class="step-text"><strong>Employer Verification</strong><span>Businesses are verified by an administrator before posting roles.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">02</span><div class="step-text"><strong>Transparent Offers</strong><span>Workers view city, hours, duration, and ₹ pay before accepting.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">03</span><div class="step-text"><strong>Attendance Verification</strong><span>Submitted work attendance is reviewed before payout processing.</span></div></li>
-                <li class="blueprint-step"><span class="step-num">04</span><div class="step-text"><strong>Ledger-Verified Payout</strong><span>Payments are marked paid only after a payout reference is recorded.</span></div></li>
-              </ol>
-              <div class="blueprint-foot">
-                <span>Client rate ₹550/worker · Remaining goes to NGO/platform.</span>
-                <a class="inline-link" href="employment.html">Explore employment track →</a>
-              </div>
-            </div>
-          </div>
-          <div class="blueprint-trust-strip">
-            <div class="trust-mini"><strong>Zero Sensitive Banking Inputs</strong><span>UPI PINs, card codes, and banking passwords are never requested.</span></div>
-            <div class="trust-mini"><strong>Authorised Access Only</strong><span>Every privileged transition is role-checked and written to AuditLogs.</span></div>
-          </div>
-        </div>
+        </article>
       </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head-split">
-          <div><span class="kicker">Core Architecture</span><h2 class="section-title">Two independent tracks. <em>One human standard.</em></h2></div>
-          <p>People deserve reliable access to food in hardship and fair, transparent work when they choose to earn. One is never the price of the other.</p>
-        </div>
-        <div class="tracks-grid">
-          <article class="track-card">
-            <div class="track-card-body">
-              <span class="track-tag">Track 01 · Unconditional</span>
-              <h3>Food assistance without conditions</h3>
-              <p>Beneficiaries submit requests with only essential household and region details. Food support is evaluated independently and never requires signing up as a worker.</p>
-              <ul class="check-list">
-                <li>Separate Beneficiary account flow inside the app</li>
-                <li>Visible only to authorised staff scoped to that region or NGO</li>
-                <li>Clear Pending, Approved, or Rejected status tracking</li>
-              </ul>
-            </div>
-            <a class="inline-link" href="food-assistance.html">Learn how food assistance works →</a>
-          </article>
-          <article class="track-card track-card-dark">
-            <div class="track-card-body">
-              <span class="track-tag">Track 02 · Voluntary</span>
-              <h3>Dignified work with terms up front</h3>
-              <p>Verified businesses post structured manpower requests. Adult workers choose which jobs to apply for, see exact pay and hours before accepting an offer, and track verified payouts.</p>
-              <ul class="check-list">
-                <li>Employer verification gate before any job goes live</li>
-                <li>Explicit worker acceptance or decline on every offer</li>
-                <li>Append-only PaymentLedger and payout reference proof</li>
-              </ul>
-            </div>
-            <a class="inline-link" href="employment.html">Explore the employment model →</a>
-          </article>
-        </div>
+      <div class="independence-seal" aria-label="Food and work are separate tracks: zero work obligation">
+        <span class="seal-kicker">INDEPENDENT TRACKS</span>
+        <svg class="seal-icon" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+          <path d="M19 7h-5a11 11 0 0 0 0 22h5" stroke="#373a83" stroke-width="2.7" stroke-linecap="round"/>
+          <path d="M29 7h5a11 11 0 0 1 0 22h-5" stroke="#1599ae" stroke-width="2.7" stroke-linecap="round"/>
+          <path d="m20 12-5 7 5 7M28 12l5 7-5 7" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 4v28" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="2 3"/>
+        </svg>
+        <strong>NEVER LINKED</strong>
+        <span class="seal-tracks"><span>01 FOOD</span><i aria-hidden="true">≠</i><span>02 WORK</span></span>
+        <small>Separate by design · zero obligation</small>
       </div>
-    </section>
-
-    <section class="section section-surface">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="kicker">Who It Serves</span>
-          <h2 class="section-title">Built for every participant in the <em>local ecosystem.</em></h2>
-          <p class="lead">Each role enters a tailored, permission-bounded workspace inside the Food2Work web app.</p>
+      <div class="home-bottom">
+        <div class="role-dock" aria-label="Choose your role">
+          <strong>Aap Kaun Hain? / Choose Your Role:</strong>
+          <a class="role-choice" href="food-assistance.html">♙ Beneficiary</a>
+          <a class="role-choice" href="workers.html">♧ Worker</a>
+          <a class="role-choice" href="employers.html">▣ Employer</a>
+          <a class="role-choice" href="ngos.html">♧ NGO Partner</a>
+          <button type="button" class="role-choice role-audio" aria-pressed="false">◖ Sunein / Audio ◗</button>
         </div>
-        <div class="role-grid">
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">01 / SUPPORT</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-4.5-7-10a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5.5-7 10-7 10z" stroke-linejoin="round"/></svg></span></div><h3>Beneficiaries</h3><p>Request food assistance privately with your region ID and household size, and follow approval updates without conditions.</p></div><a class="inline-link" href="food-assistance.html">Request food support →</a></article>
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">02 / WORK</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div><h3>Workers</h3><p>Create a profile with your city and skills, review pay and hours before accepting offers, submit attendance, and track payments.</p></div><a class="inline-link" href="workers.html">For workers →</a></article>
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">03 / BUSINESSES</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 11h1m4 0h1m-6 4h1m4 0h1"/></svg></span></div><h3>Employers</h3><p>Verify your business, post structured manpower requests, select applicants, and verify completed work.</p></div><a class="inline-link" href="employers.html">For employers →</a></article>
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">04 / COORDINATION</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></div><h3>NGO Partners</h3><p>Review scoped food requests, publish local volunteer activities, and coordinate community distribution.</p></div><a class="inline-link" href="ngos.html">NGO partners →</a></article>
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">05 / TRANSPARENCY</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke-linecap="round"/></svg></span></div><h3>Donors</h3><p>Record verified donation references and view aggregated transparency totals by purpose with donor privacy preserved.</p></div><a class="inline-link" href="donors.html">Transparent giving →</a></article>
-          <article class="role-card"><div class="role-card-top"><div class="role-meta"><span class="role-num">06 / COMMUNITY</span><span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3>Volunteers</h3><p>Set up a volunteer profile with your city, skills, and availability to join activities published by partner NGOs.</p></div><a class="inline-link" href="volunteers.html">Explore volunteering →</a></article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="kicker">Accountability &amp; Security</span>
-          <h2 class="section-title">Designed for trust before scale.</h2>
-          <p class="lead">Every workflow in the pilot prioritizes financial safety, data minimization, and verifiable audit trails.</p>
-        </div>
-        <div class="safeguard-grid">
-          <article class="safeguard-item"><h3>Strict Role-Based Access</h3><p>Every backend action checks user role and regional or NGO scope server-side. Public registration cannot assign staff or admin privileges.</p></article>
-          <article class="safeguard-item"><h3>No PINs or Card Codes</h3><p>Food2Work never collects UPI PINs, banking passwords, or card security codes. Payment verification uses transaction references only.</p></article>
-          <article class="safeguard-item"><h3>Append-Only Ledgers</h3><p>Privileged actions are written to AuditLogs and payout milestones are recorded in PaymentLedger with explicit reference verification.</p></article>
-          <article class="safeguard-item"><h3>Honest Pilot Boundaries</h3><p>Food2Work does not claim unverified NGO partnerships or certifications. Each page states clearly what works today and what is next.</p></article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section-tight">
-      <div class="wrap">
-        <div class="cta-band">
-          <div><h2>Ready to explore the Food2Work pilot?</h2><p>Sign in or create a Beneficiary, Worker, Employer, Donor, or Volunteer account — or review our mission and workflow documentation first.</p></div>
-          <div class="cta-actions"><a class="btn btn-inverted" href="app/">Sign in / Register <span aria-hidden="true">↗</span></a><a class="btn btn-ghost-dark" href="mission.html">Read Our Mission</a></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section-tight">
-      <div class="wrap">
-        <div class="pilot-notice"><p><strong>Pilot transparency note:</strong> Food2Work is an early-stage initiative in active development. Some features—such as automated payment gateways, password recovery, and volunteer hour certificates—are on the roadmap and clearly noted across these pages.</p><a class="inline-link" href="about.html">About the pilot →</a></div>
+        <div class="home-promises"><span>✓ Append-Only Public Audit Ledger</span><i>·</i><span>✓ Zero Banking PINs Required</span><i>·</i><span>✓ Strict Privacy Architecture</span></div>
       </div>
     </section>
   </main>
-  <footer class="site-footer">
-  <div class="footer-horizon" aria-hidden="true">
-    <svg viewBox="0 0 1440 160" preserveAspectRatio="none">
-      <path d="M0,118 C180,82 340,98 520,66 C700,34 890,72 1080,58 C1240,46 1350,68 1440,86 L1440,160 L0,160 Z" fill="#4338ca" opacity="0.18"/>
-      <circle cx="944" cy="40" r="30" fill="#6366f1" opacity="0.14"/>
-      <g fill="#1b174a">
-        <path d="M0,128 C120,108 210,118 320,96 C430,74 520,56 640,78 C750,98 840,116 970,104 C1100,92 1210,74 1320,86 C1375,92 1415,102 1440,110 L1440,160 L0,160 Z"/>
-        <circle cx="48" cy="108" r="14"/><rect x="46" y="114" width="4" height="20"/>
-        <circle cx="78" cy="102" r="10"/><rect x="76" y="108" width="4" height="20"/>
-        <rect x="112" y="96" width="22" height="34"/><rect x="138" y="88" width="18" height="42"/><rect x="160" y="102" width="16" height="28"/>
-        <circle cx="230" cy="96" r="13"/><rect x="228" y="102" width="4" height="20"/>
-        <circle cx="256" cy="90" r="9"/><rect x="254" y="96" width="4" height="20"/>
-        <circle cx="348" cy="78" r="12"/><rect x="346" y="84" width="4" height="20"/>
-        <rect x="650" y="54" width="20" height="58"/><rect x="676" y="64" width="16" height="48"/>
-        <circle cx="732" cy="68" r="24" fill="none" stroke="#1b174a" stroke-width="3"/>
-        <circle cx="732" cy="68" r="13" fill="none" stroke="#1b174a" stroke-width="2"/>
-        <path d="M732 44v48M708 68h48M715 51l34 34M749 51l-34 34" stroke="#1b174a" stroke-width="2"/>
-        <rect x="770" y="62" width="18" height="50"/><rect x="794" y="50" width="24" height="62"/><rect x="824" y="68" width="18" height="44"/>
-        <rect x="848" y="76" width="22" height="36"/><rect x="876" y="64" width="16" height="48"/>
-        <circle cx="944" cy="40" r="16"/><path d="M936 56h16l-3 10h-10z"/>
-        <circle cx="1040" cy="84" r="12"/><rect x="1038" y="90" width="4" height="22"/>
-        <circle cx="1068" cy="78" r="9"/><rect x="1066" y="84" width="4" height="22"/>
-        <rect x="1114" y="64" width="22" height="40"/><rect x="1142" y="56" width="26" height="48"/><rect x="1174" y="72" width="18" height="32"/>
-        <circle cx="1238" cy="68" r="14"/><rect x="1236" y="74" width="4" height="22"/>
-        <circle cx="1266" cy="76" r="10"/><rect x="1264" y="82" width="4" height="20"/>
-        <rect x="1354" y="68" width="20" height="42"/><rect x="1380" y="78" width="24" height="32"/>
-        <circle cx="1420" cy="86" r="11"/><rect x="1418" y="92" width="4" height="20"/>
-      </g>
-    </svg>
-  </div>
-
-  <div class="footer-body">
-    <div class="wrap">
-      <div class="footer-columns">
-        <div class="footer-action-col">
-          <h2>Food2Work Pilot App</h2>
-          <p>Access unconditional food support, voluntary work offers, employer tools, or transparent donation records.</p>
-          <a class="footer-cta-pill" href="app/">Open Pilot App ↗</a>
-        </div>
-
-        <div class="footer-col">
-          <h2>Core Tracks</h2>
-          <ul>
-            <li><a href="food-assistance.html">Food Assistance</a></li>
-            <li><a href="employment.html">Employment</a></li>
-            <li><a href="how-it-works.html">How It Works</a></li>
-            <li><a href="mission.html">Our Mission</a></li>
-          </ul>
-          <div class="footer-sub-heading">Connect</div>
-          <p class="footer-sub-note">
-            <a href="contact.html">Contact Pilot Team</a><br>
-            <a href="https://www.itsairamkumar.com/" rel="noopener">itsairamkumar.com ↗</a>
-          </p>
-        </div>
-
-        <div class="footer-col">
-          <h2>Participants</h2>
-          <ul>
-            <li><a href="workers.html">For Workers</a></li>
-            <li><a href="employers.html">For Employers</a></li>
-            <li><a href="ngos.html">NGO Partners</a></li>
-            <li><a href="donors.html">Donations</a></li>
-            <li><a href="volunteers.html">Volunteer</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h2>Initiative &amp; Legal</h2>
-          <ul>
-            <li><a href="about.html">About Food2Work</a></li>
-            <li><a href="privacy.html">Privacy Policy</a></li>
-            <li><a href="terms.html">Terms &amp; Conditions</a></li>
-          </ul>
-          <div class="footer-sub-heading">Initiative Origin</div>
-          <p class="footer-sub-note">India-First Social Impact Pilot<br>Work. Dignity. Opportunity.</p>
-        </div>
-      </div>
-
-      <div class="footer-bottom-band">
-        <div class="footer-badges-left">
-          <span class="trust-badge">Food Without Conditions</span>
-          <span class="trust-badge">Zero PINs Collected</span>
-        </div>
-
-        <div class="footer-center-meta">
-          <span>An Original Social Impact Initiative by <a href="https://www.itsairamkumar.com/" rel="noopener">A. Sairam Kumar Patro</a></span>
-          <div class="footer-center-links">
-            <a href="about.html">About</a>
-            <a href="privacy.html">Privacy</a>
-            <a href="terms.html">Terms</a>
-            <a href="#top">Back to top ↑</a>
-          </div>
-          <small>&copy; 2026 Food2Work. All rights reserved.</small>
-        </div>
-
-        <div class="footer-badges-right">
-          <span class="trust-badge">Role-Scoped RBAC</span>
-          <span class="trust-badge">Audit Logged</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</footer>
-  <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script>
   <script src="assets/js/site.js" defer></script>
 </body>
 </html>

@@ -12,9 +12,11 @@
   $('ping').onclick=async()=>{
     if(!execUrl)return show('Run "Check backend" first.',false);
     $('ping').disabled=true;
+    const started=performance.now();
     try{
       const r=await fetch(execUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'system.health',requestId:'diag-'+Date.now()})});
-      show(JSON.stringify(await r.json(),null,2),true);
+      const elapsed=Math.round(performance.now()-started),body=await r.json();
+      show('API round trip: '+elapsed+' ms'+(r.ok?'':' (HTTP '+r.status+')')+'\n\n'+JSON.stringify(body,null,2),r.ok&&body.success===true);
     }catch(e){show('POST failed: '+e.message,false);}
     $('ping').disabled=false;
   };
