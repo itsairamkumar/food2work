@@ -1,9 +1,0 @@
-{
-    "chat.mcp.discovery.enabled": {
-        "claude-desktop": true,
-        "cursor-global": true,
-        "cursor-workspace": true
-    },
-    "chat.mcp.gallery.enabled": false,
-    "github.copilot.chat.githubMcpServer.enabled": true
-}
