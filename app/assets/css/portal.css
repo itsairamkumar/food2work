@@ -460,6 +460,9 @@
   .portal-location:disabled,
   .portal-submit:disabled { opacity: 0.6; cursor: wait; }
   .portal-location-status { color: var(--ink-muted); font-size: 0.76rem; }
+  .pin-status { transition: color 0.15s ease; }
+  .pin-status.is-ok { color: var(--success); }
+  .pin-status.is-err { color: var(--danger); }
 
   .portal-checks-box {
     display: grid;
