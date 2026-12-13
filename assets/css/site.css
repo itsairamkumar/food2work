@@ -9,7 +9,7 @@
     --navy: #0F172A;
     --ink: #0F172A;
     --ink-body: #334155;
-    --ink-muted: #64748B;
+    --ink-muted: #475569;
     --bg: #FFFFFF;
     --surface: #FFFFFF;
     --surface-alt: #F8FAFC;
@@ -146,8 +146,8 @@
     position: sticky;
     inset-block-start: 8px;
     z-index: 40;
-    padding-inline: var(--gutter);
-    margin-block-start: 8px;
+    padding: 8px var(--gutter) 0;
+    margin-block-start: 0;
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .site-header-wrap.nav-hidden { transform: translateY(calc(-100% - 16px)); }
