@@ -396,7 +396,7 @@ function nextId_(prefix) { // call inside withLock_
   p.setProperty(k, String(n)); return prefix + '-' + ('00000' + n).slice(-5);
 }
 function now_() { return new Date().toISOString(); }
-function str_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().replace(/^=+/, '').slice(0, max); }
+function str_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().replace(/^[=@]+/, '').slice(0, max); }
 function sha_(t) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t)); }
 function descStr_(a, b) { return a < b ? 1 : a > b ? -1 : 0; }
 function ascStr_(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
@@ -550,9 +550,11 @@ function authSessions_(p, u, req) {
     .map(s => ({ id: s.id.slice(0, 12), createdAt: s.createdAt, expiresAt: s.expiresAt, status: s.tokenHash === curTh ? 'Current device' : 'Active session' }));
 }
 function logoutAll_(p, u) {
-  const revoked = revokeUserSessions_(u.id);
-  audit_(u, 'auth.logoutAll', 'Sessions', u.id, String(revoked));
-  return { revoked };
+  return withLock_(() => {
+    const revoked = revokeUserSessions_(u.id);
+    audit_(u, 'auth.logoutAll', 'Sessions', u.id, String(revoked));
+    return { revoked };
+  });
 }
 function resetRequest_(p) {
   const email = str_(p.email, 120).toLowerCase();
@@ -573,6 +575,7 @@ function resetRequest_(p) {
 function resetConfirm_(p) {
   const email = str_(p.email, 120).toLowerCase(), code = str_(p.code, 12), pw = String(p.newPassword || '');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^\d{6}$/.test(code)) throw err_('VALIDATION_ERROR', 'Valid email and 6-digit code are required');
+  publicRateLimit_('rstc:' + email, 10);
   const u = rows_('Users').find(x => x.email.trim().toLowerCase() === email);
   const minLen = u && u.role && CFG.PUBLIC_ROLES.indexOf(u.role) < 0 ? 12 : 10;
   if (pw.length < minLen || pw.length > 128) throw err_('VALIDATION_ERROR', 'Password must be ' + minLen + '-128 characters');
@@ -584,7 +587,10 @@ function resetConfirm_(p) {
   if (sha_(code + ':' + email) !== rec.hash) {
     rec.attempts = (rec.attempts || 0) + 1;
     if (rec.attempts >= 5) c.remove(key);
-    else try { c.put(key, JSON.stringify(rec), 900); } catch (e) {}
+    else {
+      const ttl = Math.max(1, Math.ceil((rec.exp - Date.now()) / 1000));
+      try { c.put(key, JSON.stringify(rec), ttl); } catch (e) {}
+    }
     throw err_('AUTH_FAILED', 'Invalid verification code');
   }
   c.remove(key);
@@ -647,7 +653,7 @@ function ngoList_(p) {
 }
 
 /* ---------- food assistance (independent of employment) ---------- */
-const FOOD_PUBLIC = r => ({ id: r.id, regionId: r.regionId, ngoId: r.ngoId, householdSize: +r.householdSize, need: r.need, status: r.status, createdAt: r.createdAt });
+const FOOD_PUBLIC = r => ({ id: r.id, regionId: r.regionId, ngoId: r.ngoId, householdSize: +r.householdSize, need: r.need, emergency: r.emergency || 'no', status: r.status, reviewNote: r.reviewNote || '', createdAt: r.createdAt });
 const FOOD_STAFF = r => Object.assign(FOOD_PUBLIC(r), { name: r.name, phone: r.phone, email: r.email, state: r.state, district: r.district, city: r.city, address: r.address, pinCode: r.pinCode, lat: r.lat, lng: r.lng, monthlyIncome: r.monthlyIncome, employmentStatus: r.employmentStatus, category: r.category, emergency: r.emergency });
 function inScope_(u, r) {
   if (u.role === 'Super Administrator') return true;
@@ -656,21 +662,24 @@ function inScope_(u, r) {
 }
 function foodRequest_(p, u) {
   const need = str_(p.need, 500), region = str_(p.regionId, 40), explicitNgo = str_(p.ngoId, 40), size = Math.min(Math.max(parseInt(p.householdSize, 10) || 1, 1), 30);
+  const city = str_(p.city, 80), district = str_(p.district, 80), pinCode = str_(p.pinCode, 6);
   const emergency = String(p.emergency || '') === 'yes' ? 'yes' : 'no';
   if (!need || !region) throw err_('VALIDATION_ERROR', 'Region and need are required');
   if (explicitNgo && !rows_('NGOs').some(n => n.id === explicitNgo && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Selected NGO is not active');
-  const matchedNgo = explicitNgo ? rows_('NGOs').find(n => n.id === explicitNgo) : matchActiveNgo_({ regionId: region, city: str_(p.city, 80), district: str_(p.district, 80), pinCode: str_(p.pinCode, 6) });
+  const matchedNgo = explicitNgo ? rows_('NGOs').find(n => n.id === explicitNgo) : matchActiveNgo_({ regionId: region, city, district, pinCode });
   const ngoId = explicitNgo || (matchedNgo ? matchedNgo.id : '');
   const st = ngoId ? 'Assigned' : 'Pending';
-  return withLock_(() => {
+  const saved = withLock_(() => {
     const week = Date.now() - 7 * 864e5;
-    if (rows_('FoodRequests').some(r => r.userId === u.id && (r.status === 'Pending' || r.status === 'Approved') && new Date(r.createdAt).getTime() > week))
+    if (rows_('FoodRequests').some(r => r.userId === u.id && ['Pending', 'Assigned', 'Approved'].includes(r.status) && new Date(r.createdAt).getTime() > week))
       throw err_('DUPLICATE', 'You already have an open request');
     const id = nextId_('FOOD'), t = now_();
-    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId, householdSize: size, need, emergency, status: st, createdAt: t, updatedAt: t });
-    if (emergency === 'yes') notifyEmergency_(id, { regionId: region }, matchedNgo);
-    audit_(u, 'food.request', 'FoodRequests', id, ngoId || ''); return { id, status: st, ngoId };
+    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId, householdSize: size, need, city, district, pinCode, emergency, status: st, createdAt: t, updatedAt: t });
+    audit_(u, 'food.request', 'FoodRequests', id, ngoId || '');
+    return { id, status: st, ngoId };
   });
+  if (emergency === 'yes') notifyEmergency_(saved.id, { regionId: region, city, district, pinCode }, matchedNgo);
+  return saved;
 }
 function foodMy_(p, u) {
   const items = rows_('FoodRequests').filter(r => r.userId === u.id).map(FOOD_PUBLIC).reverse();
@@ -744,17 +753,18 @@ function publicFoodRequest_(p) {
   const regionId = str_(p.regionId, 40);
   const matchedNgo = matchActiveNgo_(Object.assign({ regionId }, location));
   const initStatus = matchedNgo ? 'Assigned' : 'Pending';
-  return withLock_(() => {
+  const saved = withLock_(() => {
     const cutoff = Date.now() - 7 * 864e5;
     const duplicate = rows_('FoodRequests').some(r => r.phone === phone && r.pinCode === location.pinCode && r.status !== 'Rejected' && new Date(r.createdAt).getTime() > cutoff);
     if (duplicate) throw err_('DUPLICATE', 'A recent request already exists for these contact and address details');
     const id = nextId_('FOOD'), t = now_();
     append_('FoodRequests', Object.assign({ id, userId: '', regionId: regionId || (matchedNgo ? matchedNgo.regionId : ''), ngoId: matchedNgo ? matchedNgo.id : '', householdSize: size, need, status: initStatus, createdAt: t, updatedAt: t,
       name, phone, email, monthlyIncome: str_(p.monthlyIncome, 30), employmentStatus: str_(p.employmentStatus, 40), category, emergency, consent: 'yes', trackingHash }, location));
-    if (emergency === 'yes') notifyEmergency_(id, Object.assign({ regionId }, location), matchedNgo);
     audit_(null, 'public.food.request', 'FoodRequests', id, matchedNgo ? matchedNgo.id : category);
     return { id, trackingCode: code, status: initStatus, assignedNgo: matchedNgo ? matchedNgo.name : '' };
   });
+  if (emergency === 'yes') notifyEmergency_(saved.id, Object.assign({ regionId }, location), matchedNgo);
+  return saved;
 }
 function publicHelpReport_(p) {
   const reporterName = str_(p.reporterName, 80), reporterEmail = str_(p.reporterEmail, 120).toLowerCase();
@@ -955,9 +965,14 @@ function adminStorage_() {
 }
 function adminExportMigration_(p, u) {
   const out = { exportedAt: now_(), schemaVersion: CFG.SCHEMA, tables: {} };
+  const secretFields = ['pwHash', 'salt', 'tokenHash', 'trackingHash'];
   Object.keys(SCHEMA).forEach(tbl => {
     const isAuthSensitive = tbl === 'Sessions';
-    out.tables[tbl] = isAuthSensitive ? [] : rows_(tbl).map(pub_);
+    out.tables[tbl] = isAuthSensitive ? [] : rows_(tbl).map(r => {
+      const o = pub_(r);
+      secretFields.forEach(k => { delete o[k]; });
+      return o;
+    });
   });
   audit_(u, 'admin.exportMigration', 'Database', 'ALL', String(Object.keys(out.tables).length));
   return out;
@@ -1008,8 +1023,9 @@ function upsert_(t, prefix, f, u) {
 function workerSave_(p, u) {
   const emergencyPhone = str_(p.emergencyPhone, 20);
   if (emergencyPhone && !/^\+?[0-9 ()-]{7,20}$/.test(emergencyPhone)) throw err_('VALIDATION_ERROR', 'Enter a valid emergency contact number');
+  const hasSal = p.expectedSalary !== '' && p.expectedSalary !== undefined && p.expectedSalary !== null;
   const f = { skills: str_(p.skills, 200), experience: str_(p.experience, 200), city: str_(p.city, 60), availability: str_(p.availability, 100),
-    education: str_(p.education, 200), preferredCategory: str_(p.preferredCategory, 60), expectedSalary: p.expectedSalary ? num_(p.expectedSalary, 0, 10000000) : '', emergencyName: str_(p.emergencyName, 80), emergencyPhone };
+    education: str_(p.education, 200), preferredCategory: str_(p.preferredCategory, 60), expectedSalary: hasSal ? num_(p.expectedSalary, 0, 10000000) : '', emergencyName: str_(p.emergencyName, 80), emergencyPhone };
   if (!f.city) throw err_('VALIDATION_ERROR', 'City is required');
   return upsert_('Workers', 'WORKER', f, u);
 }

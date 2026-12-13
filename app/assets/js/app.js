@@ -53,7 +53,8 @@ async function api(action, payload = {}, auth = true, fresh = false) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action, requestId: crypto.randomUUID(), token: auth ? S.token : undefined, payload })
     });
-    const j = await r.json();
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('Service temporarily unavailable. Please try again.'); }
     if (!j.success) {
       if (j.errorCode === 'UNAUTHENTICATED') logout(true);
       throw new Error(j.message || 'Request failed');
@@ -178,6 +179,7 @@ function form(f, done) {
   const titleId = formId + '-title';
   const isReg = f.action === 'auth.register';
   const isStaff = f.action === 'admin.createStaff';
+  const isResetConf = f.action === 'auth.reset.confirm';
   const fieldsBox = h('div', { class: 'form-fields' });
   const fe = h('form', { class: f.plain ? 'form' : 'card form', 'aria-labelledby': titleId, novalidate: '' },
     h('h2', { id: titleId }, f.title),
@@ -206,7 +208,8 @@ function form(f, done) {
       if (t === 'email') { attrs.inputmode = 'email'; attrs.spellcheck = 'false'; attrs.autocapitalize = 'none'; attrs.autocorrect = 'off'; }
       if (t === 'tel') { attrs.inputmode = 'tel'; }
       if (t === 'number') { attrs.min = 1; attrs.inputmode = 'numeric'; }
-      if (t === 'password' && (isReg || isStaff)) { attrs.minlength = isStaff ? 12 : 10; attrs['aria-describedby'] = `${hintId} ${errId}`; }
+      if (n === 'code' && isResetConf) { attrs.inputmode = 'numeric'; attrs.maxlength = 6; attrs.pattern = '[0-9]{6}'; }
+      if (t === 'password' && (isReg || isStaff || isResetConf)) { attrs.minlength = isStaff ? 12 : 10; attrs['aria-describedby'] = `${hintId} ${errId}`; }
       control = h('input', Object.assign(attrs, req));
     }
 
@@ -224,7 +227,7 @@ function form(f, done) {
     const fieldDiv = h('div', { class: 'field' },
       h('label', { for: id }, l, optional ? '' : h('span', { class: 'req-mark', 'aria-hidden': 'true' }, '*'))
     );
-    if (t === 'password' && (isReg || isStaff)) {
+    if (t === 'password' && (isReg || isStaff || isResetConf)) {
       fieldDiv.append(h('span', { id: hintId, class: 'field-hint' }, `Minimum ${isStaff ? 12 : 10} characters.`));
     }
 
@@ -575,7 +578,7 @@ const VOL = [{ title: 'My profile', forms: [{ title: 'Volunteer profile', action
 const VIEWS = {
   Beneficiary: [{ title: 'Food assistance', note: 'Food assistance is never conditional on working.',
     forms: [{ title: 'Request food assistance', action: 'food.request', fields: [['regionId', 'Region ID'], ['householdSize', 'Household size', 'number'], ['emergency', 'Urgency level (optional)', 'select', [['no', 'Standard'], ['yes', 'Emergency — urgent need']]], ['need', 'What do you need?', 'textarea'], ['ngoId', 'NGO ID (optional)']] }],
-    list: { title: 'My requests', action: 'food.my', cols: C('id:ID,status:Status,householdSize:Household,need:Need,createdAt:Created') } }],
+    list: { title: 'My requests', action: 'food.my', cols: C('id:ID,emergency:Priority,status:Status,householdSize:Household,need:Need,reviewNote:Note,createdAt:Created') } }],
   Worker: [
     { title: 'My profile', note: 'Employment is voluntary. You will see pay, hours and duration before accepting any assignment.',
       forms: [{ title: 'Worker profile', action: 'worker.save', prefillAction: 'worker.me', keepValues: true, fields: [['city', 'Preferred city'], ['skills', 'Skills (optional)'], ['experience', 'Experience (optional)'], ['education', 'Education (optional)'], ['preferredCategory', 'Preferred job category (optional)'], ['expectedSalary', 'Expected monthly pay (₹, optional)', 'number'], ['availability', 'Work availability (optional)'], ['emergencyName', 'Emergency contact name (optional)'], ['emergencyPhone', 'Emergency contact number (optional)', 'tel']] }] },
@@ -1448,6 +1451,7 @@ async function renderOverview(box, fresh = false) {
     );
 
     box.replaceChildren(kpiStrip, pipelineCard, h('div', { class: 'bento-grid' }, queueCard, activityCard, sideStack));
+    filterCurrentView();
   } catch (error) { box.replaceChildren(h('p', { class: 'error', role: 'alert' }, error.message)); }
 }
 
@@ -1549,13 +1553,15 @@ function boot() {
   if (!S.token || !S.user) return showAuth();
   $('#auth').hidden = true; $('#shell').hidden = false;
   syncAppSidebar(desktopMQ.matches);
-  const sameRole = S.user.name.trim().toLowerCase() === S.user.role.trim().toLowerCase();
-  const initial = initialsOf(S.user.name);
+  const userName = String(S.user.name || S.user.role || 'User');
+  const userRole = String(S.user.role || 'Beneficiary');
+  const sameRole = userName.trim().toLowerCase() === userRole.trim().toLowerCase();
+  const initial = initialsOf(userName);
   $('#who').replaceChildren(
     h('span', { class: 'who-avatar', 'aria-hidden': 'true' }, initial),
     h('div', { class: 'who-meta' },
-      h('strong', { class: 'who-name' }, S.user.name),
-      sameRole ? '' : h('span', { class: 'who-role-sub' }, S.user.role)
+      h('strong', { class: 'who-name' }, userName),
+      sameRole ? '' : h('span', { class: 'who-role-sub' }, userRole)
     )
   );
   const wsCard = $('#workspace-card');

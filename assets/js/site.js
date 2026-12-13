@@ -166,6 +166,14 @@
       .catch(() => {});
   }
 
+  document.querySelectorAll('a[href="#top"]').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  });
+
   if ('serviceWorker' in navigator && !location.pathname.includes('/app/')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

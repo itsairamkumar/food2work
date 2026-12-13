@@ -499,7 +499,7 @@
   .home-hero {
     position: relative;
     display: grid;
-    grid-template-areas: "intro" "roles" "cards" "impact" "promises";
+    grid-template-areas: "intro" "roles" "cards" "promises";
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     inline-size: min(100%, var(--container-max));
@@ -786,34 +786,6 @@
   .panel-cta:hover { background: var(--primary-gradient-hover); color: #FFFFFF; transform: translateY(-1px); box-shadow: 0 8px 18px -5px rgba(49, 46, 129, 0.5); }
   .panel-cta:hover .cta-arrow { transform: translateX(3px); }
 
-  .impact-strip {
-    grid-area: impact;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .impact-cell {
-    display: grid;
-    gap: 3px;
-    padding: 11px 14px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: #FFFFFF;
-    box-shadow: var(--shadow-xs);
-  }
-  .impact-cell span {
-    color: var(--ink-muted);
-    font-size: 0.74rem;
-    font-weight: 600;
-  }
-  .impact-cell strong {
-    color: var(--ink);
-    font-size: 1.18rem;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
-
   .home-promises {
     grid-area: promises;
     display: flex;
@@ -832,8 +804,7 @@
   .home-promises i { color: var(--border-strong); font-style: normal; }
 
   @media (max-width: 760px) {
-    .home-hero { grid-template-areas: "intro" "roles" "tabs" "cards" "impact" "promises"; gap: 12px; }
-    .impact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-hero { grid-template-areas: "intro" "roles" "tabs" "cards" "promises"; gap: 12px; }
     .role-dock { gap: 4px 8px; }
     .role-dock > strong { inline-size: 100%; text-align: center; padding-inline-end: 0; margin-inline-end: 0; border-inline-end: 0; }
     .track-photo { block-size: 168px; }
@@ -1520,7 +1491,7 @@
     position: relative;
     overflow: hidden;
     margin-block-start: auto;
-    padding: 20px var(--gutter) 0;
+    padding: 20px var(--gutter) 24px;
     background: #FFFFFF;
   }
   .footer-shell {
@@ -1613,6 +1584,8 @@
 
   /* Floating white elevated footer card */
   .footer-card {
+    position: relative;
+    overflow: hidden;
     padding: 20px 24px 16px;
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -1622,6 +1595,8 @@
     gap: 16px;
   }
   .footer-columns {
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: minmax(220px, 1.45fr) repeat(3, minmax(120px, 0.72fr));
     gap: 20px 28px;
@@ -1661,6 +1636,8 @@
   .footer-col a[aria-current="page"] { color: var(--primary); font-weight: 650; }
 
   .footer-bottom-band {
+    position: relative;
+    z-index: 1;
     padding-block-start: 16px;
     border-block-start: 1px solid var(--border);
     display: flex;
@@ -1677,19 +1654,24 @@
   .footer-bottom-links a { color: var(--ink-muted); font-weight: 500; text-decoration: underline; text-underline-offset: 0.22em; }
   .footer-bottom-links a:hover { color: var(--primary); }
 
-  /* Subtle watermark peeking beneath the footer card */
+  /* Ultra-subtle watermark behind footer card content */
   .footer-watermark {
-    inline-size: min(100%, var(--container-max));
-    margin: -6px auto 0;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: grid;
+    place-items: center;
     padding-inline: 12px;
     text-align: center;
-    font-size: clamp(2.6rem, 9vw, 6rem);
+    font-size: clamp(3rem, 12.5vw, 9.2rem);
     font-weight: 800;
     letter-spacing: -0.055em;
-    line-height: 0.82;
-    color: rgba(15, 23, 42, 0.055);
-    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, transparent 92%);
-    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, transparent 92%);
+    line-height: 0.9;
+    color: rgba(15, 23, 42, 0.022);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.024) 0%, rgba(49, 46, 129, 0.018) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
     user-select: none;
     pointer-events: none;
     white-space: nowrap;

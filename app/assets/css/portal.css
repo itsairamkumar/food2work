@@ -428,7 +428,7 @@
   }
   .portal-fields textarea { min-block-size: 68px; resize: vertical; }
   .portal-fields input::placeholder,
-  .portal-fields textarea::placeholder { color: #94A3B8; }
+  .portal-fields textarea::placeholder { color: #64748B; }
   .portal-fields input:focus,
   .portal-fields select:focus,
   .portal-fields textarea:focus {

@@ -26,7 +26,8 @@
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action, requestId: crypto.randomUUID(), payload })
     });
-    const result = await response.json();
+    let result;
+    try { result = await response.json(); } catch (e) { throw new Error('Service temporarily unavailable. Please try again.'); }
     if (!result.success) throw new Error(result.message || 'Unable to complete this request.');
     return result.data;
   }

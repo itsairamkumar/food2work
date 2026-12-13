@@ -248,6 +248,18 @@ const good = (r, m) => { ok(r.success, m + ' -> ' + JSON.stringify(r).slice(0, 1
   ok(stg.totalRows > 0 && stg.thresholdRows === 10000 && Object.keys(stg.tables).length === 29, 'admin.storage reports 29 tables');
   const expJson = good(call('admin.exportMigration', {}, A), 'admin.exportMigration');
   ok(expJson && Array.isArray(expJson.tables.Sessions) && expJson.tables.Sessions.length === 0, 'migration export scrubs Sessions table');
+  ok(!JSON.stringify(expJson.tables.Users).includes('pwHash') && !JSON.stringify(expJson.tables.Users).includes('salt'), 'migration export strips pwHash and salt');
+  ok(!JSON.stringify(expJson.tables.FoodRequests).includes('trackingHash'), 'migration export strips trackingHash');
+  ok(sb.str_('@SUM(1,2)', 40) === 'SUM(1,2)' && sb.str_('+919876543210', 20) === '+919876543210', 'str_ blocks @ formula triggers while preserving +91 phones');
+  good(call('worker.save', { city: 'Puri', expectedSalary: 0 }, wt2), 'worker.save accepts expectedSalary=0 cleanly');
+  ok(good(call('worker.me', {}, wt2), 'worker.me zero salary').expectedSalary === '0', 'worker.me stores 0 expectedSalary accurately');
+  reg('ben2@x.org', 'Beneficiary', { regionId: 'R2' });
+  const btNew = good(login('ben2@x.org'), 'ben2 login').token;
+  const autoReq = good(call('food.request', { regionId: 'R2', city: 'Cuttack', pinCode: '753001', need: 'Dry rations urgent', emergency: 'yes', householdSize: 3 }, btNew), 'beneficiary auto-routed food request');
+  ok(autoReq.status === 'Assigned', 'beneficiary request auto-routes to Assigned');
+  err(call('food.request', { regionId: 'R2', need: 'Second req', householdSize: 2 }, btNew), 'DUPLICATE', 'auto-routed Assigned request blocks duplicate within 7 days');
+  const myAuto = good(call('food.my', {}, btNew), 'food.my includes emergency & reviewNote')[0];
+  ok(myAuto.emergency === 'yes' && 'reviewNote' in myAuto, 'food.my exposes emergency and reviewNote fields');
   const sql = fs.readFileSync(require('path').join(__dirname, '../supabase/schema.sql'), 'utf8');
   ok((sql.match(/create table if not exists /g) || []).length === 29, 'supabase/schema.sql defines all 29 tables');
   if (fail) process.exitCode = 1;
