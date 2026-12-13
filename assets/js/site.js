@@ -143,6 +143,29 @@
     });
   }
 
+  const impactTargets = [...document.querySelectorAll('[data-impact], [data-impact-purpose]')];
+  const apiUrl = window.F2W_CONFIG && window.F2W_CONFIG.API_URL;
+  if (impactTargets.length && /^https:\/\/script\.google\.com\//.test(apiUrl || '') && navigator.onLine) {
+    fetch(`${apiUrl}?action=impact`, { credentials: 'omit' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(res => {
+        if (!res || !res.success || !res.data) return;
+        const d = res.data;
+        const fmtInr = n => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+        document.querySelectorAll('[data-impact]').forEach(el => {
+          const k = el.getAttribute('data-impact');
+          if (!(k in d)) return;
+          el.textContent = k === 'verifiedDonationsTotal' ? fmtInr(d[k]) : String(d[k] ?? 0);
+        });
+        const byPurpose = d.byPurpose || {};
+        document.querySelectorAll('[data-impact-purpose]').forEach(el => {
+          const p = el.getAttribute('data-impact-purpose');
+          el.textContent = fmtInr(byPurpose[p] || 0);
+        });
+      })
+      .catch(() => {});
+  }
+
   if ('serviceWorker' in navigator && !location.pathname.includes('/app/')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

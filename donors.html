@@ -173,7 +173,7 @@
                 <span class="ledger-badge">Aggregated Only</span>
               </div>
               <strong>Three Designated Purpose Pools</strong>
-              <p>Totals publish publicly only after administrator reference verification.</p>
+              <p>Verified total: <strong data-impact="verifiedDonationsTotal">₹0</strong> · <span data-impact="verifiedDonationsCount">0</span> verified gifts (aggregated only).</p>
             </div>
             <div class="ledger-body">
               <div class="ledger-bar" aria-hidden="true">
@@ -190,7 +190,7 @@
                       <small>Unconditional household food packs</small>
                     </div>
                   </div>
-                  <span class="ledger-tag">Tracked ₹</span>
+                  <span class="ledger-tag" data-impact-purpose="Food assistance">Tracked ₹</span>
                 </li>
                 <li class="ledger-row">
                   <div class="ledger-row-left">
@@ -200,7 +200,7 @@
                       <small>Voluntary work &amp; payout audits</small>
                     </div>
                   </div>
-                  <span class="ledger-tag">Tracked ₹</span>
+                  <span class="ledger-tag" data-impact-purpose="Employment support">Tracked ₹</span>
                 </li>
                 <li class="ledger-row">
                   <div class="ledger-row-left">
@@ -210,7 +210,7 @@
                       <small>Regional pilot coordination</small>
                     </div>
                   </div>
-                  <span class="ledger-tag">Tracked ₹</span>
+                  <span class="ledger-tag" data-impact-purpose="General">Tracked ₹</span>
                 </li>
               </ul>
               <p class="ledger-foot">Individual donor names and personal details remain private.</p>
@@ -366,6 +366,7 @@
     </div>
     <div class="footer-watermark" aria-hidden="true">food2work</div>
   </footer>
+  <script src="app/assets/js/config.js" defer></script>
   <script src="assets/js/site.js" defer></script>
 </body>
 </html>

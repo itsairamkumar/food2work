@@ -12,7 +12,7 @@ const SCHEMA = {
   Regions: s_('id name status'), Cities: s_('id regionId name'),
   Workers: s_('id userId skills experience city availability status createdAt education preferredCategory expectedSalary emergencyName emergencyPhone'),
   Employers: s_('id userId business city verified status createdAt regionId category ownerName address gstin contactEmail contactPhone'),
-  NGOs: s_('id name regionId registrationNumber address contactEmail contactPhone status createdAt'),
+  NGOs: s_('id name regionId registrationNumber address serviceAreas contactEmail contactPhone status createdAt'),
   Beneficiaries: s_('id userId regionId status createdAt'),
   FoodRequests: s_('id userId regionId ngoId householdSize need status reviewedBy reviewNote createdAt updatedAt name phone email state district city address pinCode lat lng monthlyIncome employmentStatus category emergency consent trackingHash'),
   CommunityReports: s_('id reporterName reporterEmail personName phone state district city address pinCode lat lng category description familyDetails anonymous consent status assignedNgo reviewNote trackingHash createdAt updatedAt'),
@@ -59,7 +59,12 @@ function resetMem_(full) {
 
 /* ---------- entry points ---------- */
 function doGet(e) {
-  if (e && e.parameter && e.parameter.action === 'ping') return out_({ success: true, data: { version: CFG.VERSION } });
+  const act = e && e.parameter && e.parameter.action;
+  if (act === 'ping') return out_({ success: true, data: { version: CFG.VERSION } });
+  if (act === 'impact') {
+    resetMem_(false);
+    return out_({ success: true, data: publicImpact_() });
+  }
   try {
     return HtmlService.createTemplateFromFile('index').evaluate().setTitle('Food2Work Diagnostics');
   } catch (err) {
@@ -86,12 +91,20 @@ function healthStatus() {
 
 /* ---------- router ---------- */
 const ROUTES = {
-  'system.health': { fn: () => ({ version: CFG.VERSION, schema: CFG.SCHEMA }) },
+  'system.health': { fn: () => ({ version: CFG.VERSION, schema: CFG.SCHEMA, storage: props_().getProperty('DB_DRIVER') || 'sheets' }) },
+  'public.impact': { fn: publicImpact_ },
   'auth.register': { mut: true, fn: register_ },
   'auth.login': { fn: login_ },
   'auth.logout': { auth: true, fn: logout_ },
+  'auth.sessions': { auth: true, fn: authSessions_ },
+  'auth.logoutAll': { mut: true, auth: true, fn: logoutAll_ },
+  'auth.reset.request': { mut: true, fn: resetRequest_ },
+  'auth.reset.confirm': { mut: true, fn: resetConfirm_ },
   'auth.me': { auth: true, fn: (p, u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, regionId: u.regionId, ngoId: u.ngoId }) },
   'admin.createStaff': { mut: true, perm: 'admin.users', fn: createStaff_ },
+  'admin.broadcast': { mut: true, perm: 'admin.users', fn: adminBroadcast_ },
+  'admin.storage': { perm: 'admin.users', fn: adminStorage_ },
+  'admin.exportMigration': { perm: 'admin.overview', fn: adminExportMigration_ },
   'admin.overview': { perm: 'admin.overview', fn: adminOverview_ },
   'ngo.create': { mut: true, perm: 'admin.users', fn: ngoCreate_ },
   'ngo.list': { perm: 'admin.users', fn: ngoList_ },
@@ -126,6 +139,7 @@ const ROUTES = {
   'application.list': { perm: 'job.manage', fn: appList_ },
   'application.decide': { mut: true, perm: 'job.manage', fn: appDecide_ },
   'assignment.my': { perm: 'work.own', fn: assignmentMy_ },
+  'worker.experience': { perm: 'work.own', fn: workerExperience_ },
   'assignment.respond': { mut: true, perm: 'work.own', fn: assignmentRespond_ },
   'assignment.complete': { mut: true, perm: 'job.manage', fn: assignmentComplete_ },
   'attendance.submit': { mut: true, perm: 'work.own', fn: attSubmit_ },
@@ -250,10 +264,10 @@ function invalidate_(n) {
   delete _memRows[n];
   try {
     const cache = cache_();
-    const keys = ['tbl2_' + n, 'tbl_' + n, 'ov_v1'];
+    const keys = ['tbl2_' + n, 'tbl_' + n, 'ov_v1', 'pub_impact_v1'];
     for (let i = 0; i < CFG.MAX_CACHE_CHUNKS; i++) keys.push('tbl2_' + n + '_c' + i);
     if (typeof cache.removeAll === 'function') cache.removeAll(keys);
-    else { cache.remove('tbl2_' + n); cache.remove('tbl_' + n); cache.remove('ov_v1'); }
+    else { cache.remove('tbl2_' + n); cache.remove('tbl_' + n); cache.remove('ov_v1'); cache.remove('pub_impact_v1'); }
   } catch (e) {}
 }
 const NO_TBL_CACHE = { AuditLogs: 1, SystemLogs: 1 };
@@ -456,11 +470,134 @@ function session_(token) {
   try { c.put('s_' + th, JSON.stringify(o), 300); } catch (e) {}
   return o;
 }
+function sendEmail_(to, subject, body) {
+  if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to))) return false;
+  try {
+    if (typeof MailApp !== 'undefined' && typeof MailApp.sendEmail === 'function') {
+      MailApp.sendEmail({ to: String(to), subject: str_(subject, 160), body: String(body || '').slice(0, 3000) });
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function matchActiveNgo_(loc) {
+  const ngos = rows_('NGOs').filter(n => n.status === 'Active');
+  if (!ngos.length) return null;
+  const pin = String((loc && loc.pinCode) || '').trim();
+  const dist = String((loc && loc.district) || '').trim().toLowerCase();
+  const city = String((loc && loc.city) || '').trim().toLowerCase();
+  const reg = String((loc && loc.regionId) || '').trim().toLowerCase();
+  let best = null, bestScore = 0;
+  ngos.forEach(n => {
+    const areas = (String(n.serviceAreas || '') + ',' + String(n.address || '')).toLowerCase();
+    let score = 0;
+    if (pin && areas.indexOf(pin) >= 0) score += 10;
+    if (dist && areas.indexOf(dist) >= 0) score += 5;
+    if (city && areas.indexOf(city) >= 0) score += 5;
+    if (reg && String(n.regionId || '').trim().toLowerCase() === reg) score += 2;
+    if (score > bestScore) { bestScore = score; best = n; }
+  });
+  return bestScore >= 5 ? best : null;
+}
+function notifyEmergency_(id, loc, matchedNgo) {
+  const place = [loc && loc.city, loc && loc.district, loc && loc.pinCode].filter(Boolean).join(', ') || (loc && loc.regionId) || 'Area';
+  const msg = 'URGENT food request ' + id + ' in ' + place + '. Immediate review needed.';
+  const users = rows_('Users').filter(u => u.status === 'Active');
+  const targets = users.filter(u =>
+    u.role === 'Super Administrator'
+    || (matchedNgo && u.ngoId === matchedNgo.id)
+    || (loc && loc.regionId && u.role === 'Regional Administrator' && u.regionId === loc.regionId)
+  );
+  const notifs = targets.slice(0, 20).map(u => ({ id: Utilities.getUuid(), userId: u.id, message: str_(msg, 240), read: 'no', createdAt: now_() }));
+  if (notifs.length) appendBatch_('Notifications', notifs);
+  const emails = new Set();
+  if (matchedNgo && matchedNgo.contactEmail) emails.add(matchedNgo.contactEmail);
+  targets.slice(0, 5).forEach(u => { if (u.email) emails.add(u.email); });
+  emails.forEach(em => sendEmail_(em, '[URGENT] Food2Work Emergency Food Request ' + id, msg + '\n\nPlease open the Food2Work workspace to review and coordinate support.'));
+}
+function revokeUserSessions_(userId) {
+  const sh = sheet_('Sessions'), h = headers_('Sessions'), revCol = h.indexOf('revoked'), thCol = h.indexOf('tokenHash'), uCol = h.indexOf('userId');
+  if (revCol < 0 || uCol < 0) return 0;
+  const vals = sh.getDataRange().getValues();
+  let count = 0;
+  const c = cache_();
+  for (let i = 1; i < vals.length; i++) {
+    if (String(vals[i][uCol]) === userId && String(vals[i][revCol]) !== 'yes') {
+      vals[i][revCol] = 'yes';
+      count++;
+      if (thCol >= 0 && vals[i][thCol]) { try { c.remove('s_' + String(vals[i][thCol])); } catch (e) {} }
+    }
+  }
+  if (count > 0) {
+    const rng = sh.getRange(2, 1, vals.length - 1, h.length);
+    rng.setNumberFormat('@');
+    rng.setValues(vals.slice(1).map(row => h.map((_, j) => row[j] === undefined ? '' : String(row[j]))));
+    invalidate_('Sessions');
+  }
+  return count;
+}
 function logout_(p, u, req) {
   const th = sha_(req.token), s = rows_('Sessions').find(x => x.tokenHash === th);
   if (s) update_('Sessions', s._row, { revoked: 'yes' });
   cache_().remove('s_' + th);
   audit_(u, 'auth.logout', 'Users', u.id, ''); return {};
+}
+function authSessions_(p, u, req) {
+  const curTh = sha_(req.token), nowMs = Date.now();
+  return rows_('Sessions')
+    .filter(s => s.userId === u.id && s.revoked !== 'yes' && new Date(s.expiresAt).getTime() > nowMs)
+    .sort((a, b) => descStr_(a.createdAt, b.createdAt))
+    .map(s => ({ id: s.id.slice(0, 12), createdAt: s.createdAt, expiresAt: s.expiresAt, status: s.tokenHash === curTh ? 'Current device' : 'Active session' }));
+}
+function logoutAll_(p, u) {
+  const revoked = revokeUserSessions_(u.id);
+  audit_(u, 'auth.logoutAll', 'Sessions', u.id, String(revoked));
+  return { revoked };
+}
+function resetRequest_(p) {
+  const email = str_(p.email, 120).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('VALIDATION_ERROR', 'Enter a valid email address');
+  publicRateLimit_('rst:' + email, 5);
+  const u = rows_('Users').find(x => x.email.trim().toLowerCase() === email);
+  if (u && u.status === 'Active') {
+    const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + ':' + email + ':' + Date.now());
+    const rawInt = ((bytes[0] & 0x7f) << 24) | ((bytes[1] & 0xff) << 16) | ((bytes[2] & 0xff) << 8) | (bytes[3] & 0xff);
+    const otp = String(100000 + (rawInt % 900000));
+    const rec = { hash: sha_(otp + ':' + email), exp: Date.now() + 900000, attempts: 0 };
+    try { cache_().put('rstotp_' + sha_(email), JSON.stringify(rec), 900); } catch (e) {}
+    sendEmail_(email, 'Food2Work Password Reset Code', 'Your Food2Work verification code is: ' + otp + '\n\nThis code expires in 15 minutes. If you did not request a reset, you can safely ignore this email.');
+    audit_(u, 'auth.reset.request', 'Users', u.id, '');
+  }
+  return { sent: true, message: 'If an active account matches this email, a 6-digit reset code has been sent.' };
+}
+function resetConfirm_(p) {
+  const email = str_(p.email, 120).toLowerCase(), code = str_(p.code, 12), pw = String(p.newPassword || '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^\d{6}$/.test(code)) throw err_('VALIDATION_ERROR', 'Valid email and 6-digit code are required');
+  const u = rows_('Users').find(x => x.email.trim().toLowerCase() === email);
+  const minLen = u && u.role && CFG.PUBLIC_ROLES.indexOf(u.role) < 0 ? 12 : 10;
+  if (pw.length < minLen || pw.length > 128) throw err_('VALIDATION_ERROR', 'Password must be ' + minLen + '-128 characters');
+  const c = cache_(), key = 'rstotp_' + sha_(email), hit = c.get(key);
+  if (!hit) throw err_('INVALID_STATE', 'Reset code expired or not requested');
+  let rec;
+  try { rec = JSON.parse(hit); } catch (e) { rec = null; }
+  if (!rec || Date.now() > rec.exp) { c.remove(key); throw err_('INVALID_STATE', 'Reset code expired'); }
+  if (sha_(code + ':' + email) !== rec.hash) {
+    rec.attempts = (rec.attempts || 0) + 1;
+    if (rec.attempts >= 5) c.remove(key);
+    else try { c.put(key, JSON.stringify(rec), 900); } catch (e) {}
+    throw err_('AUTH_FAILED', 'Invalid verification code');
+  }
+  c.remove(key);
+  if (!u || u.status !== 'Active') throw err_('AUTH_FAILED', 'Unable to reset password for this account');
+  const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
+  return withLock_(() => {
+    const freshU = rows_('Users').find(x => x.id === u.id);
+    if (!freshU || freshU.status !== 'Active') throw err_('AUTH_FAILED', 'Account unavailable');
+    update_('Users', freshU._row, { pwHash, salt, updatedAt: now_() });
+    revokeUserSessions_(freshU.id);
+    audit_(freshU, 'auth.reset.confirm', 'Users', freshU.id, '');
+    return { reset: true };
+  });
 }
 function bootstrapAdmin() {
   const pr = props_(), email = (pr.getProperty('BOOTSTRAP_EMAIL') || '').toLowerCase(), pw = pr.getProperty('BOOTSTRAP_PASSWORD');
@@ -492,6 +629,7 @@ function createStaff_(p, u) {
 }
 function ngoCreate_(p, u) {
   const name = str_(p.name, 120), regionId = str_(p.regionId, 40), registrationNumber = str_(p.registrationNumber, 80);
+  const serviceAreas = str_(p.serviceAreas, 240);
   const contactEmail = str_(p.contactEmail, 120).toLowerCase(), contactPhone = str_(p.contactPhone, 20);
   if (!name || !regionId) throw err_('VALIDATION_ERROR', 'Organization name and region are required');
   if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw err_('VALIDATION_ERROR', 'Enter a valid NGO contact email');
@@ -499,12 +637,12 @@ function ngoCreate_(p, u) {
   return withLock_(() => {
     if (rows_('NGOs').some(n => n.name.toLowerCase() === name.toLowerCase() && n.regionId === regionId)) throw err_('DUPLICATE', 'An NGO with this name is already registered in this region');
     const id = nextId_('NGO'), t = now_();
-    append_('NGOs', { id, name, regionId, registrationNumber, address: str_(p.address, 300), contactEmail, contactPhone, status: 'Active', createdAt: t });
+    append_('NGOs', { id, name, regionId, registrationNumber, address: str_(p.address, 300), serviceAreas, contactEmail, contactPhone, status: 'Active', createdAt: t });
     audit_(u, 'ngo.create', 'NGOs', id, name); return { id, status: 'Active' };
   });
 }
 function ngoList_(p) {
-  const items = rows_('NGOs').map(n => ({ id: n.id, name: n.name, regionId: n.regionId, registrationNumber: n.registrationNumber, status: n.status, createdAt: n.createdAt }));
+  const items = rows_('NGOs').map(n => ({ id: n.id, name: n.name, regionId: n.regionId, registrationNumber: n.registrationNumber, serviceAreas: n.serviceAreas || '', status: n.status, createdAt: n.createdAt }));
   return p && p.page !== undefined ? page_(items, p) : items;
 }
 
@@ -517,16 +655,21 @@ function inScope_(u, r) {
   return !!u.ngoId && r.ngoId === u.ngoId;
 }
 function foodRequest_(p, u) {
-  const need = str_(p.need, 500), region = str_(p.regionId, 40), ngoId = str_(p.ngoId, 40), size = Math.min(Math.max(parseInt(p.householdSize, 10) || 1, 1), 30);
+  const need = str_(p.need, 500), region = str_(p.regionId, 40), explicitNgo = str_(p.ngoId, 40), size = Math.min(Math.max(parseInt(p.householdSize, 10) || 1, 1), 30);
+  const emergency = String(p.emergency || '') === 'yes' ? 'yes' : 'no';
   if (!need || !region) throw err_('VALIDATION_ERROR', 'Region and need are required');
-  if (ngoId && !rows_('NGOs').some(n => n.id === ngoId && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Selected NGO is not active');
+  if (explicitNgo && !rows_('NGOs').some(n => n.id === explicitNgo && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Selected NGO is not active');
+  const matchedNgo = explicitNgo ? rows_('NGOs').find(n => n.id === explicitNgo) : matchActiveNgo_({ regionId: region, city: str_(p.city, 80), district: str_(p.district, 80), pinCode: str_(p.pinCode, 6) });
+  const ngoId = explicitNgo || (matchedNgo ? matchedNgo.id : '');
+  const st = ngoId ? 'Assigned' : 'Pending';
   return withLock_(() => {
     const week = Date.now() - 7 * 864e5;
     if (rows_('FoodRequests').some(r => r.userId === u.id && (r.status === 'Pending' || r.status === 'Approved') && new Date(r.createdAt).getTime() > week))
       throw err_('DUPLICATE', 'You already have an open request');
     const id = nextId_('FOOD'), t = now_();
-    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId, householdSize: size, need, status: 'Pending', createdAt: t, updatedAt: t });
-    audit_(u, 'food.request', 'FoodRequests', id, ''); return { id, status: 'Pending' };
+    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId, householdSize: size, need, emergency, status: st, createdAt: t, updatedAt: t });
+    if (emergency === 'yes') notifyEmergency_(id, { regionId: region }, matchedNgo);
+    audit_(u, 'food.request', 'FoodRequests', id, ngoId || ''); return { id, status: st, ngoId };
   });
 }
 function foodMy_(p, u) {
@@ -535,7 +678,12 @@ function foodMy_(p, u) {
 }
 function foodList_(p, u) {
   const size = Math.min(Math.max(parseInt(p.pageSize, 10) || 20, 1), 50), page = Math.max(parseInt(p.page, 10) || 1, 1), st = str_(p.status, 20);
-  const all = rows_('FoodRequests').filter(r => inScope_(u, r) && (!st || r.status === st)).sort((a, b) => descStr_(a.createdAt, b.createdAt));
+  const all = rows_('FoodRequests').filter(r => inScope_(u, r) && (!st || r.status === st)).sort((a, b) => {
+    const aUrg = a.emergency === 'yes' && ['Pending', 'Assigned'].includes(a.status) ? 1 : 0;
+    const bUrg = b.emergency === 'yes' && ['Pending', 'Assigned'].includes(b.status) ? 1 : 0;
+    if (aUrg !== bUrg) return bUrg - aUrg;
+    return descStr_(a.createdAt, b.createdAt);
+  });
   return { total: all.length, page, pageSize: size, items: all.slice((page - 1) * size, page * size).map(FOOD_STAFF) };
 }
 function foodAssign_(p, u) {
@@ -592,15 +740,20 @@ function publicFoodRequest_(p) {
   publicRateLimit_('food:' + phone, 5);
   publicRateLimit_('foodpin:' + location.pinCode, 25);
   const code = trackingCode_(), trackingHash = sha_(code);
+  const emergency = String(p.emergency || '') === 'yes' ? 'yes' : 'no';
+  const regionId = str_(p.regionId, 40);
+  const matchedNgo = matchActiveNgo_(Object.assign({ regionId }, location));
+  const initStatus = matchedNgo ? 'Assigned' : 'Pending';
   return withLock_(() => {
     const cutoff = Date.now() - 7 * 864e5;
     const duplicate = rows_('FoodRequests').some(r => r.phone === phone && r.pinCode === location.pinCode && r.status !== 'Rejected' && new Date(r.createdAt).getTime() > cutoff);
     if (duplicate) throw err_('DUPLICATE', 'A recent request already exists for these contact and address details');
     const id = nextId_('FOOD'), t = now_();
-    append_('FoodRequests', Object.assign({ id, userId: '', regionId: str_(p.regionId, 40), ngoId: '', householdSize: size, need, status: 'Pending', createdAt: t, updatedAt: t,
-      name, phone, email, monthlyIncome: str_(p.monthlyIncome, 30), employmentStatus: str_(p.employmentStatus, 40), category, emergency: String(p.emergency || '') === 'yes' ? 'yes' : 'no', consent: 'yes', trackingHash }, location));
-    audit_(null, 'public.food.request', 'FoodRequests', id, category);
-    return { id, trackingCode: code, status: 'Pending' };
+    append_('FoodRequests', Object.assign({ id, userId: '', regionId: regionId || (matchedNgo ? matchedNgo.regionId : ''), ngoId: matchedNgo ? matchedNgo.id : '', householdSize: size, need, status: initStatus, createdAt: t, updatedAt: t,
+      name, phone, email, monthlyIncome: str_(p.monthlyIncome, 30), employmentStatus: str_(p.employmentStatus, 40), category, emergency, consent: 'yes', trackingHash }, location));
+    if (emergency === 'yes') notifyEmergency_(id, Object.assign({ regionId }, location), matchedNgo);
+    audit_(null, 'public.food.request', 'FoodRequests', id, matchedNgo ? matchedNgo.id : category);
+    return { id, trackingCode: code, status: initStatus, assignedNgo: matchedNgo ? matchedNgo.name : '' };
   });
 }
 function publicHelpReport_(p) {
@@ -614,15 +767,17 @@ function publicHelpReport_(p) {
   publicRateLimit_('help:' + (phone || reporterEmail || location.pinCode), 5);
   publicRateLimit_('helppin:' + location.pinCode, 25);
   const code = trackingCode_(), trackingHash = sha_(code);
+  const matchedNgo = matchActiveNgo_(location);
+  const initStatus = matchedNgo ? 'Assigned' : 'Pending';
   return withLock_(() => {
     const cutoff = Date.now() - 30 * 864e5;
     const duplicate = rows_('CommunityReports').some(r => r.personName.toLowerCase() === personName.toLowerCase() && r.pinCode === location.pinCode && r.category === category && new Date(r.createdAt).getTime() > cutoff);
     if (duplicate) throw err_('DUPLICATE', 'A similar report already exists for this person and location');
     const id = nextId_('HELP'), t = now_();
     append_('CommunityReports', Object.assign({ id, reporterName: anonymous ? '' : reporterName, reporterEmail: anonymous ? '' : reporterEmail, personName, phone,
-      category, description, familyDetails: str_(p.familyDetails, 300), anonymous: anonymous ? 'yes' : 'no', consent: 'yes', status: 'Pending', assignedNgo: '', reviewNote: '', trackingHash, createdAt: t, updatedAt: t }, location));
-    audit_(null, 'public.help.report', 'CommunityReports', id, category);
-    return { id, trackingCode: code, status: 'Pending' };
+      category, description, familyDetails: str_(p.familyDetails, 300), anonymous: anonymous ? 'yes' : 'no', consent: 'yes', status: initStatus, assignedNgo: matchedNgo ? matchedNgo.id : '', reviewNote: '', trackingHash, createdAt: t, updatedAt: t }, location));
+    audit_(null, 'public.help.report', 'CommunityReports', id, matchedNgo ? matchedNgo.id : category);
+    return { id, trackingCode: code, status: initStatus, assignedNgo: matchedNgo ? matchedNgo.name : '' };
   });
 }
 function publicRequestTrack_(p) {
@@ -745,6 +900,68 @@ function notificationReadAll_(p, u) {
     return { updated: unread.length };
   });
 }
+function publicImpact_() {
+  const c = cache_(), hit = c.get('pub_impact_v1');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const don = donReport_();
+  const data = {
+    verifiedDonationsTotal: don.total,
+    verifiedDonationsCount: don.count,
+    byPurpose: don.byPurpose,
+    foodApproved: rows_('FoodRequests').filter(r => r.status === 'Approved').length,
+    activeNgos: rows_('NGOs').filter(n => n.status === 'Active').length,
+    completedShifts: rows_('Assignments').filter(a => a.status === 'Completed').length
+  };
+  try { c.put('pub_impact_v1', JSON.stringify(data), 60); } catch (e) {}
+  return data;
+}
+function adminBroadcast_(p, u) {
+  const target = String(p.targetRole || ''), message = str_(p.message, 240);
+  if (!target || message.length < 5) throw err_('VALIDATION_ERROR', 'Choose a target audience and enter a message of at least 5 characters');
+  const map = {
+    'All Users': () => true,
+    'All NGOs': r => ['NGO Partner', 'NGO Administrator', 'NGO Staff'].includes(r),
+    'Workers': r => r === 'Worker',
+    'Employers': r => r === 'Employer / Business',
+    'Volunteers': r => r === 'Volunteer',
+    'Donors': r => r === 'Donor',
+    'Beneficiaries': r => r === 'Beneficiary'
+  };
+  const pred = map[target];
+  if (!pred) throw err_('VALIDATION_ERROR', 'Invalid target audience');
+  const recipients = rows_('Users').filter(x => x.status === 'Active' && pred(x.role));
+  if (!recipients.length) return { sentCount: 0 };
+  const t = now_();
+  const list = recipients.map(x => ({ id: Utilities.getUuid(), userId: x.id, message: '[Announcement] ' + message, read: 'no', createdAt: t }));
+  appendBatch_('Notifications', list);
+  audit_(u, 'admin.broadcast', 'Notifications', target, String(list.length));
+  return { sentCount: list.length };
+}
+function adminStorage_() {
+  const counts = {};
+  let totalRows = 0;
+  Object.keys(SCHEMA).forEach(tbl => {
+    const n = rows_(tbl).length;
+    counts[tbl] = n;
+    totalRows += n;
+  });
+  return {
+    driver: props_().getProperty('DB_DRIVER') || 'sheets',
+    totalRows,
+    postgresRecommended: totalRows >= 10000,
+    thresholdRows: 10000,
+    tables: counts
+  };
+}
+function adminExportMigration_(p, u) {
+  const out = { exportedAt: now_(), schemaVersion: CFG.SCHEMA, tables: {} };
+  Object.keys(SCHEMA).forEach(tbl => {
+    const isAuthSensitive = tbl === 'Sessions';
+    out.tables[tbl] = isAuthSensitive ? [] : rows_(tbl).map(pub_);
+  });
+  audit_(u, 'admin.exportMigration', 'Database', 'ALL', String(Object.keys(out.tables).length));
+  return out;
+}
 function adminOverview_() {
   const c = cache_(), hit = c.get('ov_v1');
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
@@ -836,17 +1053,49 @@ function jobCreate_(p, u) {
     const id = nextId_('JOB'), t = now_();
     append_('Jobs', Object.assign(f, { id, employerId: e.id, status: 'Open', createdAt: t }));
     append_('ManpowerRequests', { id: nextId_('MPR'), employerId: e.id, jobId: id, count: f.workers, status: 'Open', createdAt: t });
+    const jobCity = f.city.toLowerCase(), jobCat = f.category.toLowerCase();
+    const matchedWorkers = rows_('Workers').filter(w => w.status === 'Active' && w.userId && (
+      (w.city && w.city.toLowerCase() === jobCity)
+      || (jobCat && w.preferredCategory && w.preferredCategory.toLowerCase() === jobCat)
+    ));
+    if (matchedWorkers.length) {
+      appendBatch_('Notifications', matchedWorkers.slice(0, 30).map(w => ({
+        id: Utilities.getUuid(),
+        userId: w.userId,
+        message: str_('Recommended job in ' + f.city + ': ' + f.title + ' (₹' + f.pay + '/day).', 240),
+        read: 'no',
+        createdAt: t
+      })));
+    }
     audit_(u, 'job.create', 'Jobs', id, ''); return { id, status: 'Open' };
   });
 }
-function jobList_(p) {
+function jobScoreForWorker_(j, w) {
+  if (!w) return 0;
+  let score = 0;
+  if (w.city && j.city && j.city.toLowerCase().indexOf(w.city.toLowerCase()) >= 0) score += 3;
+  if (w.preferredCategory && j.category && j.category.toLowerCase() === w.preferredCategory.toLowerCase()) score += 3;
+  if (w.skills && j.skills) {
+    const ws = w.skills.toLowerCase().split(/[,\s]+/).filter(x => x.length > 2);
+    const js = (j.skills + ' ' + j.title).toLowerCase();
+    if (ws.some(s => js.indexOf(s) >= 0)) score += 2;
+  }
+  return score;
+}
+function jobList_(p, u) {
   const city = str_(p.city, 60).toLowerCase(), category = str_(p.category, 60).toLowerCase();
   const minPay = p.minPay === '' || p.minPay === undefined ? null : num_(p.minPay, 0, 1000000);
   const maxPay = p.maxPay === '' || p.maxPay === undefined ? null : num_(p.maxPay, 0, 1000000);
   if (minPay !== null && maxPay !== null && minPay > maxPay) throw err_('VALIDATION_ERROR', 'Minimum pay cannot exceed maximum pay');
+  const w = u && u.role === 'Worker' ? mine_('Workers', u) : null;
   const emp = {}; rows_('Employers').forEach(e => emp[e.id] = e.business);
-  const all = rows_('Jobs').filter(j => j.status === 'Open' && (!city || j.city.toLowerCase().includes(city)) && (!category || (j.category || '').toLowerCase() === category) && (minPay === null || +j.pay >= minPay) && (maxPay === null || +j.pay <= maxPay)).sort((a, b) => descStr_(a.createdAt, b.createdAt))
-    .map(j => ({ id: j.id, title: j.title, description: j.description, category: j.category, skills: j.skills, experience: j.experience, safety: j.safety, paymentFrequency: j.paymentFrequency, deadline: j.deadline, business: emp[j.employerId] || '', city: j.city, workers: +j.workers, hours: j.hours, duration: j.duration, pay: +j.pay }));
+  const all = rows_('Jobs').filter(j => j.status === 'Open' && (!city || j.city.toLowerCase().includes(city)) && (!category || (j.category || '').toLowerCase() === category) && (minPay === null || +j.pay >= minPay) && (maxPay === null || +j.pay <= maxPay))
+    .map(j => {
+      const score = jobScoreForWorker_(j, w);
+      return { id: j.id, title: j.title, description: j.description, category: j.category, skills: j.skills, experience: j.experience, safety: j.safety, paymentFrequency: j.paymentFrequency, deadline: j.deadline, business: emp[j.employerId] || '', city: j.city, workers: +j.workers, hours: j.hours, duration: j.duration, pay: +j.pay, _sc: score, _ca: j.createdAt, recommended: score >= 3 ? 'Recommended' : 'Open' };
+    })
+    .sort((a, b) => (b._sc !== a._sc) ? (b._sc - a._sc) : descStr_(a._ca, b._ca))
+    .map(o => { delete o._sc; delete o._ca; return o; });
   return page_(all, p);
 }
 function jobApply_(p, u) {
@@ -889,6 +1138,22 @@ function assignmentMy_(p, u) {
   const jobs = {}; rows_('Jobs').forEach(j => jobs[j.id] = j);
   const items = rows_('Assignments').filter(a => a.workerId === w.id).map(a => { const j = jobs[a.jobId] || {}; return { id: a.id, status: a.status, title: j.title, city: j.city, hours: j.hours, duration: j.duration, pay: +j.pay }; });
   return p && p.page !== undefined ? page_(items, p) : items;
+}
+function workerExperience_(p, u) {
+  const w = mine_('Workers', u);
+  if (!w) return { totalCompleted: 0, totalVerifiedDays: 0, totalPaid: 0, items: [] };
+  const jobs = {}; rows_('Jobs').forEach(j => jobs[j.id] = j);
+  const attCounts = {}; rows_('Attendance').filter(x => x.status === 'Verified').forEach(x => { attCounts[x.assignmentId] = (attCounts[x.assignmentId] || 0) + 1; });
+  const payByAsg = {}; rows_('Payments').forEach(pm => { payByAsg[pm.assignmentId] = pm; });
+  const completed = rows_('Assignments').filter(a => a.workerId === w.id && a.status === 'Completed');
+  let totalVerifiedDays = 0, totalPaid = 0;
+  const items = completed.map(a => {
+    const j = jobs[a.jobId] || {}, days = attCounts[a.id] || 0, pm = payByAsg[a.id];
+    totalVerifiedDays += days;
+    if (pm && pm.status === 'Paid') totalPaid += +pm.workerAmount || 0;
+    return { id: a.id, title: j.title || 'Completed shift', category: j.category || 'General', city: j.city || '', duration: j.duration || '', verifiedDays: days, payPerDay: +j.pay || 0, payoutStatus: pm ? pm.status : 'Recorded' };
+  }).reverse();
+  return { totalCompleted: completed.length, totalVerifiedDays, totalPaid, items };
 }
 function assignmentRespond_(p, u) {
   const w = mine_('Workers', u), asgId = str_(p.id, 40);

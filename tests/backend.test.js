@@ -7,12 +7,13 @@ const mkSheet = () => { const d = []; const sh = { d,
     setValues: v => v.forEach((row, i) => row.forEach((x, j) => { (d[r - 1 + i] = d[r - 1 + i] || [])[c - 1 + j] = x; })),
     setValue: x => { (d[r - 1] = d[r - 1] || [])[c - 1] = x; }, setNumberFormat() {} }) }; return sh; };
 const dbs = {};
-const props = {}, cache = new Map();
+const props = {}, cache = new Map(), sentMails = [];
 const sb = { console,
   SpreadsheetApp: { create: n => { const sheets = { Sheet1: mkSheet() }, id = 'ss' + Object.keys(dbs).length; dbs[id] = { getId: () => id, getSheetByName: n => sheets[n] || null, insertSheet: n => sheets[n] = mkSheet(), getSheets: () => Object.values(sheets), deleteSheet: s => { for (const k in sheets) if (sheets[k] === s) delete sheets[k]; }, sheets }; return dbs[id]; }, openById: id => dbs[id] },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
   LockService: { getScriptLock: () => ({ waitLock() { lockDepth++; }, releaseLock() { lockDepth--; } }) },
+  MailApp: { sendEmail: opts => { sentMails.push(opts); } },
   ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: t => ({ getContent: () => t, setMimeType() { return this; } }) },
   Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, t) => { if (lockDepth) digestCallsUnderLock++; return crypto.createHash('sha256').update(t).digest(); }, base64Encode: b => Buffer.from(b).toString('base64') } };
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../apps-script/Code.gs'), 'utf8'), sb);
@@ -194,6 +195,61 @@ const good = (r, m) => { ok(r.success, m + ' -> ' + JSON.stringify(r).slice(0, 1
   good(call('employer.save', { business: 'Acme Logistics Updated', city: 'Kolkata' }, et), 'Employer edit resets verification');
   ok(good(call('employer.me', {}, et), 'employer.me after edit').verified === 'no', 'employer verified reset to no on profile edit');
   err(call('job.create', { title: 'Blocked Job', description: 'Should fail until reverified', city: 'Kolkata', hours: '9-5', duration: '1 day', workers: 1, pay: 300 }, et), 'NOT_VERIFIED', 'unverified employer cannot post job');
+  // 10 advanced features end-to-end checks
+  const pinNgo = good(call('ngo.create', { name: 'Cuttack Care', regionId: 'R2', serviceAreas: '753001, Cuttack', contactEmail: 'care@cuttack.org' }, A), 'register PIN-mapped NGO');
+  const autoFood = good(call('public.food.request', { name: 'Urgent Family', phone: '9123456780', state: 'Odisha', district: 'Cuttack', city: 'Cuttack', address: 'Link Road', pinCode: '753001', householdSize: 4, category: 'Food assistance', need: 'Urgent dry rations', emergency: 'yes', consent: 'yes' }), 'emergency PIN auto-routed food request');
+  ok(autoFood.status === 'Assigned' && autoFood.assignedNgo === 'Cuttack Care', 'PIN auto-routed food request to Cuttack Care');
+  ok(sentMails.some(m => m.to === 'care@cuttack.org' && /URGENT/i.test(m.subject)), 'emergency alert email dispatched via MailApp');
+  const adminFoodQ = good(call('food.list', {}, A), 'admin food list sorted by emergency');
+  ok(adminFoodQ.items[0].id === autoFood.id && adminFoodQ.items[0].emergency === 'yes', 'urgent request prioritized at top of queue');
+  const autoHelp = good(call('public.help.report', { reporterName: 'Friend', personName: 'Roadside Elderly', state: 'Odisha', district: 'Cuttack', city: 'Cuttack', address: 'Badambadi', pinCode: '753001', category: 'Food assistance', description: 'Needs daily meals urgently near bus stand.', consent: 'yes' }), 'PIN auto-routed help report');
+  ok(autoHelp.status === 'Assigned' && autoHelp.assignedNgo === 'Cuttack Care', 'PIN auto-routed community referral');
+
+  good(call('employer.verify', { id: emp.id }, A), 'reverify employer for job matching test');
+  good(call('worker.save', { city: 'Kolkata', skills: 'Packing, Sorting', preferredCategory: 'Warehouse' }, wt2), 'w2 saves matching profile');
+  const recJob = good(call('job.create', { title: 'Warehouse Sorter', description: 'Daytime sorting shift', category: 'Warehouse', skills: 'Sorting', city: 'Kolkata', hours: '9-5', duration: '2 days', workers: 2, pay: 450 }, et), 'post matching job');
+  const w2Jobs = good(call('job.list', {}, wt2), 'worker job list with recommendations');
+  ok(w2Jobs.items[0].id === recJob.id && w2Jobs.items[0].recommended === 'Recommended', 'matching job ranked first as Recommended');
+  const w2Notices = good(call('notification.my', {}, wt2), 'worker job alert notifications');
+  ok(w2Notices.some(n => n.message.includes('Warehouse Sorter')), 'matching worker notified on new job');
+
+  const wExp = good(call('worker.experience', {}, wt2), 'worker experience empty initial');
+  ok(wExp.totalCompleted === 0 && Array.isArray(wExp.items), 'worker.experience returns clean summary shape');
+  const wtExp = good(call('worker.experience', {}, wt), 'worker 1 verifiable work history');
+  ok(wtExp.totalCompleted >= 1 && wtExp.totalVerifiedDays >= 1 && wtExp.totalPaid > 0, 'completed worker shift counted in experience');
+
+  const imp = good(call('public.impact', {}), 'public.impact returns anonymized aggregates');
+  ok(imp.verifiedDonationsTotal === 500 && imp.activeNgos >= 3 && !JSON.stringify(imp).includes('@'), 'public.impact zero PII & accurate totals');
+  const impGet = JSON.parse(sb.doGet({ parameter: { action: 'impact' } }).getContent());
+  ok(impGet.success && impGet.data.verifiedDonationsTotal === 500, 'doGet action=impact serves cached impact totals');
+
+  err(call('admin.broadcast', { targetRole: 'Workers', message: 'Unauthorized test' }, wt), 'FORBIDDEN', 'non-admin blocked from broadcast');
+  const bc = good(call('admin.broadcast', { targetRole: 'Workers', message: 'New verified shifts added today.' }, A), 'admin broadcasts to Workers');
+  ok(bc.sentCount >= 1 && good(call('notification.my', {}, wt2), 'w2 reads broadcast').some(n => n.message.includes('[Announcement]')), 'broadcast delivered to target role');
+
+  const rstReqUnknown = good(call('auth.reset.request', { email: 'nobody@x.org' }), 'reset request unknown email returns generic');
+  ok(rstReqUnknown.sent === true, 'anti-enumeration on unknown email');
+  good(call('auth.reset.request', { email: 'staff2@x.org' }), 'reset request sends OTP');
+  const otpMail = sentMails.slice().reverse().find(m => m.to === 'staff2@x.org' && /Reset Code/i.test(m.subject));
+  const otpCode = (otpMail && otpMail.body.match(/\b(\d{6})\b/) || [])[1];
+  ok(/^\d{6}$/.test(otpCode || ''), '6-digit reset OTP sent via MailApp');
+  err(call('auth.reset.confirm', { email: 'staff2@x.org', code: '000000', newPassword: 'NewStaffPass#999' }), 'AUTH_FAILED', 'wrong OTP rejected');
+  good(call('auth.reset.confirm', { email: 'staff2@x.org', code: otpCode, newPassword: 'NewStaffPass#999' }), 'valid OTP resets password');
+  err(call('auth.me', {}, S2), 'UNAUTHENTICATED', 'password reset revokes existing sessions');
+  const S2New = good(login('staff2@x.org', 'NewStaffPass#999'), 'login with reset password').token;
+
+  const sessList = good(call('auth.sessions', {}, S2New), 'list active sessions');
+  ok(sessList.length >= 1 && sessList.some(s => s.status === 'Current device') && !JSON.stringify(sessList).includes('tokenHash'), 'sessions list hides tokenHash');
+  ok(good(call('auth.logoutAll', {}, S2New), 'logout everywhere').revoked >= 1, 'logoutAll revokes all active sessions');
+  err(call('auth.me', {}, S2New), 'UNAUTHENTICATED', 'revoked token rejected after logoutAll');
+
+  err(call('admin.storage', {}, wt), 'FORBIDDEN', 'non-admin blocked from admin.storage');
+  const stg = good(call('admin.storage', {}, A), 'admin.storage');
+  ok(stg.totalRows > 0 && stg.thresholdRows === 10000 && Object.keys(stg.tables).length === 29, 'admin.storage reports 29 tables');
+  const expJson = good(call('admin.exportMigration', {}, A), 'admin.exportMigration');
+  ok(expJson && Array.isArray(expJson.tables.Sessions) && expJson.tables.Sessions.length === 0, 'migration export scrubs Sessions table');
+  const sql = fs.readFileSync(require('path').join(__dirname, '../supabase/schema.sql'), 'utf8');
+  ok((sql.match(/create table if not exists /g) || []).length === 29, 'supabase/schema.sql defines all 29 tables');
   if (fail) process.exitCode = 1;
   console.log(`passed ${pass}, failed ${fail}`);
 })();

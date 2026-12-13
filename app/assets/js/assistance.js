@@ -142,6 +142,8 @@
         id.textContent = `Request ID: ${result.id}`;
         const code = document.createElement('p');
         code.textContent = `Private tracking code: ${result.trackingCode}`;
+        const routed = result.assignedNgo ? document.createElement('p') : null;
+        if (routed) routed.textContent = `Auto-routed NGO: ${result.assignedNgo}`;
 
         const actions = document.createElement('div');
         actions.className = 'confirmation-actions';
@@ -183,7 +185,8 @@
         });
 
         actions.append(copyBtn, trackBtn, anotherBtn);
-        card.append(heading, id, code, actions);
+        if (routed) card.append(heading, id, code, routed, actions);
+        else card.append(heading, id, code, actions);
         form.after(card);
       } catch (error) {
         showMessage(error.message, 'error');

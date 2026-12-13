@@ -499,7 +499,7 @@
   .home-hero {
     position: relative;
     display: grid;
-    grid-template-areas: "intro" "roles" "cards" "promises";
+    grid-template-areas: "intro" "roles" "cards" "impact" "promises";
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     inline-size: min(100%, var(--container-max));
@@ -786,6 +786,34 @@
   .panel-cta:hover { background: var(--primary-gradient-hover); color: #FFFFFF; transform: translateY(-1px); box-shadow: 0 8px 18px -5px rgba(49, 46, 129, 0.5); }
   .panel-cta:hover .cta-arrow { transform: translateX(3px); }
 
+  .impact-strip {
+    grid-area: impact;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .impact-cell {
+    display: grid;
+    gap: 3px;
+    padding: 11px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #FFFFFF;
+    box-shadow: var(--shadow-xs);
+  }
+  .impact-cell span {
+    color: var(--ink-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  .impact-cell strong {
+    color: var(--ink);
+    font-size: 1.18rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
   .home-promises {
     grid-area: promises;
     display: flex;
@@ -804,7 +832,8 @@
   .home-promises i { color: var(--border-strong); font-style: normal; }
 
   @media (max-width: 760px) {
-    .home-hero { grid-template-areas: "intro" "roles" "tabs" "cards" "promises"; gap: 12px; }
+    .home-hero { grid-template-areas: "intro" "roles" "tabs" "cards" "impact" "promises"; gap: 12px; }
+    .impact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .role-dock { gap: 4px 8px; }
     .role-dock > strong { inline-size: 100%; text-align: center; padding-inline-end: 0; margin-inline-end: 0; border-inline-end: 0; }
     .track-photo { block-size: 168px; }

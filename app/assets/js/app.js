@@ -21,8 +21,8 @@ const readCache = new Map();
 const READ_CACHE_TTL = 25000;
 const refCache = { ngos: null, ts: 0 };
 const READ_ACTIONS = new Set([
-  'auth.me', 'admin.overview', 'ngo.list', 'community.list', 'support.my', 'support.list',
-  'notification.my', 'food.my', 'food.list', 'worker.me', 'employer.me', 'employer.pending',
+  'auth.me', 'auth.sessions', 'admin.overview', 'admin.storage', 'ngo.list', 'community.list', 'support.my', 'support.list',
+  'notification.my', 'food.my', 'food.list', 'worker.me', 'worker.experience', 'employer.me', 'employer.pending',
   'job.list', 'application.my', 'application.list', 'assignment.my', 'payment.my', 'payment.list',
   'payment.report', 'donation.my', 'donation.list', 'donation.report', 'volunteer.me',
   'activity.list', 'activity.manage.list', 'activity.my', 'activity.roster', 'job.mine',
@@ -196,7 +196,11 @@ function form(f, done) {
     if (t === 'textarea') {
       control = h('textarea', Object.assign({ id, name: n, rows: 3, maxlength: 500, 'aria-describedby': errId }, req));
     } else if (t === 'select') {
-      control = h('select', Object.assign({ id, name: n, 'aria-describedby': errId }, req), o.map(x => h('option', { value: x }, x)));
+      control = h('select', Object.assign({ id, name: n, 'aria-describedby': errId }, req), o.map(x => {
+        const val = Array.isArray(x) ? x[0] : x;
+        const txt = Array.isArray(x) ? x[1] : x;
+        return h('option', { value: val }, txt);
+      }));
     } else {
       const attrs = { id, name: n, type: t, autocomplete: ac, 'aria-describedby': errId };
       if (t === 'email') { attrs.inputmode = 'email'; attrs.spellcheck = 'false'; attrs.autocapitalize = 'none'; attrs.autocorrect = 'off'; }
@@ -298,10 +302,20 @@ function filterForm(fields, apply, submitLabel = 'Apply filters') {
   return fe;
 }
 
-const STATUS_KEYS = new Set(['status', 'verified', 'read']);
-function badgeFor(val) {
+const STATUS_KEYS = new Set(['status', 'verified', 'read', 'emergency', 'recommended']);
+function badgeFor(val, key = '') {
   const s = String(val ?? '');
   const low = s.toLowerCase();
+  if (key === 'emergency') {
+    return low === 'yes'
+      ? h('span', { class: 'status-badge is-urgent' }, 'URGENT')
+      : h('span', { class: 'status-badge' }, 'Standard');
+  }
+  if (key === 'recommended') {
+    return low === 'recommended'
+      ? h('span', { class: 'status-badge is-rec' }, 'Recommended')
+      : h('span', { class: 'status-badge' }, s);
+  }
   let cls = '';
   if (['approved', 'verified', 'paid', 'active', 'selected', 'completed', 'resolved', 'joined', 'yes', 'true'].includes(low)) cls = ' is-good';
   else if (['pending', 'awaiting verification', 'processing', 'submitted', 'offered', 'applied', 'assigned', 'in progress', 'open', 'no'].includes(low)) cls = ' is-warn';
@@ -340,21 +354,26 @@ async function renderList(L, box, state = { query: {}, page: 1 }, fresh = false)
   try {
     const reqPayload = Object.assign({}, L.payload ? L.payload() : {}, state.query);
     if (state.page && state.page > 1) reqPayload.page = state.page;
-    let d = await (L.load ? L.load() : api(L.action, reqPayload, true, fresh));
-    if (L.map) d = L.map(d);
+    const raw = await (L.load ? L.load() : api(L.action, reqPayload, true, fresh));
+    const d = L.map ? L.map(raw) : raw;
     const isPaginated = d && !Array.isArray(d) && Array.isArray(d.items) && typeof d.total === 'number';
     const rows = Array.isArray(d) ? d : (d && d.items) || [];
     const detail = h('div', { class: 'detail-box' });
     const nodes = [];
+    if (L.summary) {
+      const sumNode = L.summary(raw);
+      if (sumNode) nodes.push(sumNode);
+    }
 
     if (L.bulkAct && rows.some(L.bulkAct.when)) {
       const bulkBtn = h('button', { class: 'btn ghost sm', type: 'button' }, L.bulkAct.label);
       bulkBtn.addEventListener('click', async () => {
         bulkBtn.disabled = true;
         try {
-          await api(L.bulkAct.action, {});
+          const res = await api(L.bulkAct.action, {});
           toast(L.bulkAct.ok || 'Updated');
-          renderList(L, box, state);
+          if (L.bulkAct.onDone) { L.bulkAct.onDone(res); bulkBtn.disabled = false; }
+          else renderList(L, box, state);
         } catch (e) { toast(e.message, true); bulkBtn.disabled = false; }
       });
       nodes.push(h('div', { class: 'records-head' }, h('span'), bulkBtn));
@@ -400,7 +419,7 @@ function table(rows, L, refresh, detail) {
         L.cols.map((c, idx) => {
           const val = r[c[0]] ?? '';
           const formatted = (c[0] === 'createdAt' || c[0] === 'updatedAt') ? formatDate(val) : String(val);
-          const cellContent = STATUS_KEYS.has(c[0]) && val !== '' ? badgeFor(val) : formatted;
+          const cellContent = STATUS_KEYS.has(c[0]) && val !== '' ? badgeFor(val, c[0]) : formatted;
           return idx === 0
             ? h('th', { scope: 'row', 'data-label': c[1] }, cellContent)
             : h('td', { 'data-label': c[1] }, cellContent);
@@ -455,7 +474,7 @@ function act(a, r, refresh, detail) {
 const FOODQ = { title: 'Food requests', list: { action: 'food.list', title: 'Food assistance requests',
   filters: [['status', 'Status', 'select', [['', 'All statuses'], ['Pending', 'Pending'], ['Assigned', 'Assigned'], ['Approved', 'Approved'], ['Rejected', 'Rejected']]]],
   filterLabel: 'Filter',
-  cols: C('id:ID,regionId:Region,ngoId:Assigned NGO,householdSize:Household,need:Need,status:Status,createdAt:Created'), acts: [
+  cols: C('id:ID,emergency:Priority,regionId:Region,ngoId:Assigned NGO,householdSize:Household,need:Need,status:Status,createdAt:Created'), acts: [
   { label: 'Details', detailTitle: 'Beneficiary request details', detail: r => [['Name', r.name], ['Mobile', r.phone], ['Email', r.email], ['Address', `${r.address || ''}, ${r.city || ''}, ${r.district || ''}, ${r.state || ''} ${r.pinCode || ''}`], ['Household size', r.householdSize], ['Monthly income', r.monthlyIncome], ['Employment status', r.employmentStatus], ['Emergency', r.emergency], ['Food need', r.need], ['GPS', r.lat && r.lng ? `${r.lat}, ${r.lng}` : 'Not shared']] },
   { label: 'Assign NGO', action: 'food.assign', payload: r => ({ id: r.id }), ask: ['ngoId', 'Registered NGO'], when: r => S.user.role === 'Super Administrator' && r.status === 'Pending' },
   { label: 'Approve', action: 'food.review', payload: r => ({ id: r.id, decision: 'Approved' }), when: r => ['Pending', 'Assigned'].includes(r.status) },
@@ -509,8 +528,42 @@ const NOTICES = { title: 'Notifications', list: { title: 'My notifications', act
   cols: C('message:Update,read:Read,createdAt:Received'), acts: [{ label: 'Mark read', action: 'notification.read', payload: r => ({ id: r.id }), when: r => r.read !== 'yes' }] } };
 const OVERVIEW = { title: 'Platform overview', dashboard: true };
 const ROLE_OVERVIEW = { title: 'Dashboard', dashboard: true };
-const NGOADMIN = { title: 'NGO partners', forms: [{ title: 'Register an NGO partner', action: 'ngo.create', fields: [['name', 'Organization name'], ['regionId', 'Region ID'], ['registrationNumber', 'Registration number (optional)'], ['address', 'Organization address (optional)'], ['contactEmail', 'Contact email (optional)', 'email'], ['contactPhone', 'Contact phone (optional)', 'tel']] }],
-  list: { title: 'Registered NGO partners', action: 'ngo.list', cols: C('id:NGO ID,name:Organization,regionId:Region,registrationNumber:Registration,status:Status') } };
+const NGOADMIN = { title: 'NGO partners', forms: [{ title: 'Register an NGO partner', action: 'ngo.create', fields: [['name', 'Organization name'], ['regionId', 'Region ID'], ['serviceAreas', 'Service PINs / Districts (optional)'], ['registrationNumber', 'Registration number (optional)'], ['address', 'Organization address (optional)'], ['contactEmail', 'Contact email (optional)', 'email'], ['contactPhone', 'Contact phone (optional)', 'tel']] }],
+  list: { title: 'Registered NGO partners', action: 'ngo.list', cols: C('id:NGO ID,name:Organization,regionId:Region,serviceAreas:Service Areas,registrationNumber:Registration,status:Status') } };
+const BROADCAST = { title: 'Announcements', note: 'Send platform-wide updates directly to active user notifications.',
+  forms: [{ title: 'Broadcast announcement', action: 'admin.broadcast', submit: 'Send announcement', ok: 'Announcement sent to active accounts',
+    fields: [['targetRole', 'Audience', 'select', ['All Users', 'All NGOs', 'Workers', 'Employers', 'Volunteers', 'Donors', 'Beneficiaries']], ['message', 'Announcement message', 'textarea']] }] };
+const STORAGE = { title: 'Database & scale', note: 'Monitor Google Sheets row counts against the 10,000-row Postgres/Supabase migration threshold.',
+  list: { title: 'Table row summary', action: 'admin.storage',
+    summary: raw => h('div', { class: 'exp-summary' },
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Storage driver'), h('strong', {}, String(raw?.driver || 'sheets'))),
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Total records'), h('strong', {}, String(raw?.totalRows ?? 0))),
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Postgres status'), h('strong', {}, raw?.postgresRecommended ? 'Ready to migrate' : 'Within Sheets capacity'))
+    ),
+    bulkAct: { label: 'Export JSON snapshot', action: 'admin.exportMigration', ok: 'Migration snapshot downloaded', when: () => true,
+      onDone: snap => {
+        const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `food2work-migration-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } },
+    map: d => Object.entries((d && d.tables) || {}).map(([table, rows]) => ({ table, rows, status: rows >= 5000 ? 'Monitor' : 'Healthy' })),
+    cols: C('table:Table,rows:Rows,status:Status') } };
+const SECURITY = { title: 'Security', note: 'Review active sessions on your account. Signing out everywhere revokes every session immediately.',
+  list: { title: 'Active sessions', action: 'auth.sessions',
+    bulkAct: { label: 'Sign out everywhere', action: 'auth.logoutAll', ok: 'All sessions signed out', when: rs => rs.length > 0, onDone: () => logout(true) },
+    cols: C('id:Session,createdAt:Signed in,expiresAt:Expires,status:Device') } };
+const WORK_EXP = { title: 'Work history', note: 'Verifiable record of your completed assignments and verified working days.',
+  list: { title: 'Completed assignments', action: 'worker.experience',
+    summary: raw => h('div', { class: 'exp-summary' },
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Completed shifts'), h('strong', {}, String(raw?.totalCompleted ?? 0))),
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Verified working days'), h('strong', {}, String(raw?.totalVerifiedDays ?? 0))),
+      h('div', { class: 'exp-stat' }, h('span', {}, 'Paid earnings'), h('strong', {}, `₹${Number(raw?.totalPaid || 0).toLocaleString('en-IN')}`))
+    ),
+    map: d => (d && d.items) || [], cols: C('id:Assignment,title:Role,category:Category,city:City,duration:Duration,verifiedDays:Verified Days,payPerDay:Daily Pay (₹),payoutStatus:Payout') } };
 const STAFFADMIN = { title: 'Create staff account', forms: [{ title: 'Provision role access', action: 'admin.createStaff', fields: [['name', 'Full name'], ['email', 'Email', 'email'], ['password', 'Password (12+ characters)', 'password'], ['role', 'Role', 'select', ['Regional Administrator', 'NGO Partner', 'NGO Administrator', 'NGO Staff']], ['regionId', 'Region ID (optional)'], ['ngoId', 'Registered NGO ID (optional)']] }] };
 const ACTV = su => ({ title: 'Volunteer activities', forms: [{ title: 'Post an activity', action: 'activity.create', fields: [['title', 'Activity'], ['date', 'Date', 'date']].concat(su ? [['ngoId', 'NGO ID']] : []) }],
   list: { title: 'Activities', action: 'activity.manage.list', cols: C('id:ID,title:Activity,date:Date,ngoId:NGO,status:Status'),
@@ -521,17 +574,18 @@ const VOL = [{ title: 'My profile', forms: [{ title: 'Volunteer profile', action
 
 const VIEWS = {
   Beneficiary: [{ title: 'Food assistance', note: 'Food assistance is never conditional on working.',
-    forms: [{ title: 'Request food assistance', action: 'food.request', fields: [['regionId', 'Region ID'], ['householdSize', 'Household size', 'number'], ['need', 'What do you need?', 'textarea'], ['ngoId', 'NGO ID (optional)']] }],
+    forms: [{ title: 'Request food assistance', action: 'food.request', fields: [['regionId', 'Region ID'], ['householdSize', 'Household size', 'number'], ['emergency', 'Urgency level (optional)', 'select', [['no', 'Standard'], ['yes', 'Emergency — urgent need']]], ['need', 'What do you need?', 'textarea'], ['ngoId', 'NGO ID (optional)']] }],
     list: { title: 'My requests', action: 'food.my', cols: C('id:ID,status:Status,householdSize:Household,need:Need,createdAt:Created') } }],
   Worker: [
     { title: 'My profile', note: 'Employment is voluntary. You will see pay, hours and duration before accepting any assignment.',
       forms: [{ title: 'Worker profile', action: 'worker.save', prefillAction: 'worker.me', keepValues: true, fields: [['city', 'Preferred city'], ['skills', 'Skills (optional)'], ['experience', 'Experience (optional)'], ['education', 'Education (optional)'], ['preferredCategory', 'Preferred job category (optional)'], ['expectedSalary', 'Expected monthly pay (₹, optional)', 'number'], ['availability', 'Work availability (optional)'], ['emergencyName', 'Emergency contact name (optional)'], ['emergencyPhone', 'Emergency contact number (optional)', 'tel']] }] },
-    { title: 'Browse jobs', list: { action: 'job.list', title: 'Available jobs', filters: [['city', 'Location (optional)'], ['category', 'Category (optional)', 'select', [['', 'Any category'], ['Warehouse', 'Warehouse'], ['Hospitality', 'Hospitality'], ['Retail', 'Retail'], ['Construction', 'Construction'], ['Other', 'Other']]], ['minPay', 'Minimum daily pay (₹)', 'number'], ['maxPay', 'Maximum daily pay (₹)', 'number']], filterLabel: 'Filter jobs', cols: C('id:ID,title:Job,category:Category,business:Business,city:City,skills:Skills,hours:Hours,duration:Duration,pay:Pay (₹),paymentFrequency:Payment schedule'), acts: [{ label: 'Apply', action: 'job.apply', payload: r => ({ jobId: r.id }) }] } },
+    { title: 'Browse jobs', list: { action: 'job.list', title: 'Available jobs', filters: [['city', 'Location (optional)'], ['category', 'Category (optional)', 'select', [['', 'Any category'], ['Warehouse', 'Warehouse'], ['Hospitality', 'Hospitality'], ['Retail', 'Retail'], ['Construction', 'Construction'], ['Other', 'Other']]], ['minPay', 'Minimum daily pay (₹)', 'number'], ['maxPay', 'Maximum daily pay (₹)', 'number']], filterLabel: 'Filter jobs', cols: C('id:ID,recommended:Match,title:Job,category:Category,business:Business,city:City,skills:Skills,hours:Hours,duration:Duration,pay:Pay (₹),paymentFrequency:Payment schedule'), acts: [{ label: 'Apply', action: 'job.apply', payload: r => ({ jobId: r.id }) }] } },
     { title: 'Applications', list: { action: 'application.my', title: 'My applications', cols: C('id:ID,job:Job,status:Status,createdAt:Applied') } },
     { title: 'Assignments', note: 'Check the terms below before accepting an offer.', list: { action: 'assignment.my', title: 'My assignments', cols: C('id:ID,title:Job,city:City,hours:Hours,duration:Duration,pay:Pay (₹),status:Status'), acts: [
       { label: 'Accept', action: 'assignment.respond', payload: r => ({ id: r.id, accept: true }), when: r => r.status === 'Offered' },
       { label: 'Decline', action: 'assignment.respond', payload: r => ({ id: r.id, accept: false }), when: r => r.status === 'Offered' },
       { label: 'Submit attendance', action: 'attendance.submit', payload: r => ({ assignmentId: r.id }), when: r => r.status === 'Active', ask: ['date', 'Date worked', 'date'] }] } },
+    WORK_EXP,
     Object.assign(PAYS([]), { title: 'Payments' })],
   'Employer / Business': [
     { title: 'Business', note: 'An administrator must verify your business before you can post jobs. Updating business details resets verification for review.',
@@ -545,11 +599,11 @@ const VIEWS = {
     PAYS([{ label: 'Submit reference', action: 'payment.submitRef', payload: r => ({ id: r.id }), when: r => r.status === 'Pending', ask: ['reference', 'Payment reference'] }])],
   Donor: [DONATE, TRANSP], Volunteer: VOL,
   'Regional Administrator': [FOODQ, EMPQ], 'NGO Partner': [FOODQ, COMMUNITYQ, ACTV(), TRANSP], 'NGO Administrator': [FOODQ, COMMUNITYQ, ACTV(), TRANSP], 'NGO Staff': [FOODQ, COMMUNITYQ, ACTV()],
-  'Super Administrator': [OVERVIEW, NGOADMIN, STAFFADMIN, FOODQ, COMMUNITYQ, EMPQ, PAYQ, REPQ, DONQ, SUPPORTQ, ACTV(true)]
+  'Super Administrator': [OVERVIEW, NGOADMIN, STAFFADMIN, FOODQ, COMMUNITYQ, EMPQ, PAYQ, REPQ, DONQ, SUPPORTQ, ACTV(true), BROADCAST, STORAGE]
 };
 Object.keys(VIEWS).forEach(role => {
   if (role !== 'Super Administrator') VIEWS[role].unshift(ROLE_OVERVIEW);
-  VIEWS[role].push(NOTICES, SUPPORT);
+  VIEWS[role].push(NOTICES, SECURITY, SUPPORT);
 });
 
 const appShell = $('#shell');
@@ -790,8 +844,8 @@ async function loadRoleOverviewConfig(role, fresh) {
         ['Total users', data.totalUsers ?? 0, 'accounts', false, 'Create staff account'],
         ['Food requests', data.totalBeneficiaries ?? 0, 'households', false, 'Food requests'],
         ['Referrals', data.communityRequests ?? 0, 'community', false, 'Community referrals'],
-        ['Workers', data.totalWorkers ?? 0, 'workforce', false, 'Employer verification'],
-        ['Employers', data.totalEmployers ?? 0, 'businesses', false, 'Employer verification'],
+        ['Workers', data.totalWorkers ?? 0, `${(data.byRole || {}).Worker || 0} accounts`, false, 'Employer verification'],
+        ['Employers', data.totalEmployers ?? 0, `${(data.byRole || {})['Employer / Business'] || 0} accounts`, false, 'Employer verification'],
         ['Pending reviews', data.pendingVerifications ?? 0, 'queue', false, 'Employer verification'],
         ['Verified donations', `₹${Number(data.totalDonations || 0).toLocaleString('en-IN')}`, 'ledger', true, 'Donations']
       ],
@@ -965,27 +1019,31 @@ async function loadRoleOverviewConfig(role, fresh) {
   }
 
   if (role === 'Worker') {
-    const [jobsRes, appsRes, asgRes, paysRes, noticesRes] = await Promise.all([
+    const [jobsRes, appsRes, asgRes, paysRes, noticesRes, expRes] = await Promise.all([
       safeApi('job.list', {}, fresh),
       safeApi('application.my', {}, fresh),
       safeApi('assignment.my', {}, fresh),
       safeApi('payment.my', {}, fresh),
-      safeApi('notification.my', {}, fresh)
+      safeApi('notification.my', {}, fresh),
+      safeApi('worker.experience', {}, fresh)
     ]);
     const jobs = itemsOf(jobsRes), jobTotal = totalOf(jobsRes);
     const apps = itemsOf(appsRes), asgs = itemsOf(asgRes), pays = itemsOf(paysRes);
     const notices = itemsOf(noticesRes), unread = notices.filter(n => n.read !== 'yes').length;
+    const exp = expRes || { totalCompleted: 0, totalVerifiedDays: 0, totalPaid: 0 };
     const offered = asgs.filter(a => a.status === 'Offered').length;
     const active = asgs.filter(a => a.status === 'Active').length;
+    const recCount = jobs.filter(j => j.recommended === 'Recommended').length;
     const earned = pays.reduce((s, p) => s + Number(p.amount || 0), 0);
     return {
-      navCounts: { 'browse jobs': jobTotal, 'applications': apps.length, 'assignments': asgs.length, 'payments': pays.length, 'notifications': unread },
+      navCounts: { 'browse jobs': jobTotal, 'applications': apps.length, 'assignments': asgs.length, 'work history': exp.totalCompleted || 0, 'payments': pays.length, 'notifications': unread },
       alertCount: offered + unread,
       kpis: [
-        ['Open jobs', jobTotal, 'verified', false, 'Browse jobs'],
+        ['Open jobs', jobTotal, `${recCount} matched`, false, 'Browse jobs'],
         ['Applications', apps.length, 'submitted', false, 'Applications'],
         ['Job offers', offered, 'pending reply', false, 'Assignments'],
         ['Active shifts', active, 'in progress', false, 'Assignments'],
+        ['Verified days', exp.totalVerifiedDays || 0, `${exp.totalCompleted || 0} completed`, false, 'Work history'],
         ['Recorded pay (₹)', `₹${earned.toLocaleString('en-IN')}`, 'total', true, 'Payments']
       ],
       pipelineTitle: 'Work & earnings pipeline',
@@ -1396,26 +1454,51 @@ async function renderOverview(box, fresh = false) {
 function showAuth() {
   document.title = 'Sign in | Food2Work App';
   $('#shell').hidden = true; $('#auth').hidden = false;
+  let resetEmailVal = '';
   const login = form({ plain: true, title: 'Sign in to your account', action: 'auth.login', auth: false, submit: 'Sign in', fields: [['email', 'Email', 'email'], ['password', 'Password', 'password']],
     onOk: r => { S.token = r.token; S.user = r.user; save(); boot(); } });
   const reg = form({ plain: true, title: 'Create a pilot account', action: 'auth.register', auth: false, submit: 'Create account',
     fields: [['name', 'Full name'], ['email', 'Email', 'email'], ['phone', 'Phone (optional)', 'tel'], ['password', 'Password', 'password'], ['role', 'I am a', 'select', ROLES], ['regionId', 'Region ID (optional)']],
-    onOk: () => { toast('Account created. Please sign in.'); switchAuth(false); } });
+    onOk: () => { toast('Account created. Please sign in.'); switchAuth('login'); } });
+  const resetReq = form({ plain: true, title: 'Reset your password', action: 'auth.reset.request', auth: false, submit: 'Send 6-digit code',
+    fields: [['email', 'Account email', 'email']],
+    onOk: () => {
+      resetEmailVal = resetReq.querySelector('input[name="email"]')?.value || '';
+      const confEmail = resetConf.querySelector('input[name="email"]');
+      if (confEmail && resetEmailVal) confEmail.value = resetEmailVal;
+      toast('If an active account exists, a 6-digit code was sent.');
+      switchAuth('reset2');
+    } });
+  const resetConf = form({ plain: true, title: 'Enter reset code & new password', action: 'auth.reset.confirm', auth: false, submit: 'Update password',
+    fields: [['email', 'Account email', 'email'], ['code', '6-digit verification code'], ['newPassword', 'New password (10+ characters)', 'password']],
+    onOk: () => { toast('Password updated. Please sign in.'); switchAuth('login'); } });
   reg.hidden = true;
+  resetReq.hidden = true;
+  resetConf.hidden = true;
+
+  const forgotBtn = h('button', { type: 'button', class: 'auth-link-btn' }, 'Forgot password?');
+  const backLoginBtn = h('button', { type: 'button', class: 'auth-link-btn' }, '← Back to sign in');
+  backLoginBtn.hidden = true;
 
   const tLogin = h('button', { class: 'auth-tab', type: 'button', role: 'tab', 'aria-selected': 'true' }, 'Sign in');
   const tReg = h('button', { class: 'auth-tab', type: 'button', role: 'tab', 'aria-selected': 'false' }, 'Create account');
-  const switchAuth = (showReg) => {
-    login.hidden = showReg;
-    reg.hidden = !showReg;
-    tLogin.setAttribute('aria-selected', String(!showReg));
-    tReg.setAttribute('aria-selected', String(showReg));
+  const switchAuth = mode => {
+    login.hidden = mode !== 'login';
+    reg.hidden = mode !== 'reg';
+    resetReq.hidden = mode !== 'reset1';
+    resetConf.hidden = mode !== 'reset2';
+    forgotBtn.hidden = mode !== 'login';
+    backLoginBtn.hidden = mode !== 'reset1' && mode !== 'reset2';
+    tLogin.setAttribute('aria-selected', String(mode === 'login'));
+    tReg.setAttribute('aria-selected', String(mode === 'reg'));
   };
-  tLogin.addEventListener('click', () => switchAuth(false));
-  tReg.addEventListener('click', () => switchAuth(true));
+  tLogin.addEventListener('click', () => switchAuth('login'));
+  tReg.addEventListener('click', () => switchAuth('reg'));
+  forgotBtn.addEventListener('click', () => switchAuth('reset1'));
+  backLoginBtn.addEventListener('click', () => switchAuth('login'));
 
   const tabs = h('div', { class: 'auth-tabs', role: 'tablist', 'aria-label': 'Authentication mode' }, tLogin, tReg);
-  $('#auth-box').replaceChildren(tabs, login, reg);
+  $('#auth-box').replaceChildren(tabs, login, reg, resetReq, resetConf, forgotBtn, backLoginBtn);
 }
 
 function navIconSvg(title) {
@@ -1430,9 +1513,11 @@ function navIconSvg(title) {
     [/donat/, 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z'],
     [/payment/, 'M3 7h18v10H3zM7 12h4M15 12h2'],
     [/application|community|referral/, 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'],
-    [/assignment|worker/, 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
+    [/assignment|worker|work history/, 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0 8'],
     [/food/, 'M4 8h16l-2 12H6zM9 8V5h6v3'],
-    [/notification/, 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4'],
+    [/notification|announcement/, 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4'],
+    [/security/, 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z'],
+    [/database|scale/, 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
     [/support/, 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
     [/activity|volunteer/, 'M3 12h4l3-8 4 16 3-8h4'],
     [/employer|verification/, 'M4 21V7l8-4 8 4v14M9 21v-6h6v6M8 10h.01M16 10h.01'],
