@@ -177,6 +177,23 @@ const good = (r, m) => { ok(r.success, m + ' -> ' + JSON.stringify(r).slice(0, 1
   ok(sb.str_('=IMPORTXML("http://evil")', 80) === 'IMPORTXML("http://evil")', 'str_ strips leading formula trigger =');
   const bigPost = JSON.parse(sb.doPost({ postData: { contents: 'x'.repeat(40000) } }).getContent());
   err(bigPost, 'VALIDATION_ERROR', 'oversized doPost rejected cleanly');
+  // Regional Administrator, NGO Administrator, CommunityReports, Worker decline, Employer reset checks
+  good(call('admin.createStaff', { email: 'reg1@x.org', password: 'RegionalPass#123', role: 'Regional Administrator', regionId: 'R1', name: 'Reg Admin' }, A), 'create Regional Administrator');
+  good(call('admin.createStaff', { email: 'ngoa@x.org', password: 'NgoAdminPass#123', role: 'NGO Administrator', ngoId: N1, name: 'NGO Admin' }, A), 'create NGO Administrator');
+  const RA = good(login('reg1@x.org', 'RegionalPass#123'), 'Regional Admin login').token;
+  const NA = good(login('ngoa@x.org', 'NgoAdminPass#123'), 'NGO Admin login').token;
+  err(call('admin.overview', {}, RA), 'FORBIDDEN', 'Regional Admin blocked from admin.overview');
+  err(call('donation.report', {}, S1), 'FORBIDDEN', 'NGO Staff blocked from donation.report');
+  ok(good(call('donation.report', {}, NA), 'NGO Admin reads donation.report').total >= 0, 'NGO Admin can read donation.report');
+  const guestHelp = good(call('public.help.report', { reporterName: 'Citizen', personName: 'Elderly Neighbor', state: 'Odisha', district: 'Ganjam', city: 'Berhampur', address: '8 Station Rd', pinCode: '760002', category: 'Food assistance', description: 'Household needs urgent dry rations for one week.', consent: 'yes' }), 'guest community report');
+  good(call('community.assign', { id: guestHelp.id, ngoId: N1 }, A), 'admin assigns community report to N1');
+  err(call('community.review', { id: guestHelp.id, status: 'Verified' }, S2), 'NOT_FOUND', 'unrelated NGO cannot review community report');
+  good(call('community.review', { id: guestHelp.id, status: 'Verified' }, NA), 'NGO Admin verifies assigned community report');
+  const regEmpPayload = good(call('employer.pending', {}, RA), 'Regional Admin lists pending regional employers');
+  ok(Array.isArray(regEmpPayload), 'Regional Admin employer.pending returns scoped list');
+  good(call('employer.save', { business: 'Acme Logistics Updated', city: 'Kolkata' }, et), 'Employer edit resets verification');
+  ok(good(call('employer.me', {}, et), 'employer.me after edit').verified === 'no', 'employer verified reset to no on profile edit');
+  err(call('job.create', { title: 'Blocked Job', description: 'Should fail until reverified', city: 'Kolkata', hours: '9-5', duration: '1 day', workers: 1, pay: 300 }, et), 'NOT_VERIFIED', 'unverified employer cannot post job');
   if (fail) process.exitCode = 1;
   console.log(`passed ${pass}, failed ${fail}`);
 })();

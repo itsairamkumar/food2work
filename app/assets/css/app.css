@@ -349,6 +349,8 @@
   }
 
   .auth-vault {
+    position: relative;
+    overflow: hidden;
     padding: 14px 16px;
     border-radius: 14px;
     background:
@@ -358,6 +360,24 @@
     box-shadow: 0 14px 32px -18px rgba(15, 23, 42, 0.35);
     display: grid;
     gap: 10px;
+  }
+  .auth-vault > * { position: relative; z-index: 1; }
+  .auth-vault::after {
+    content: "food2work";
+    position: absolute;
+    inset-inline-end: 10px;
+    inset-block-end: -8px;
+    font-size: 3.1rem;
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.85;
+    color: rgba(255, 255, 255, 0.055);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 95%);
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 95%);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    z-index: 0;
   }
 
   .auth-vault-head {
@@ -1875,9 +1895,29 @@
   }
 
   .kpi-card.is-featured {
+    position: relative;
+    overflow: hidden;
     background: var(--primary-gradient);
     border-color: transparent;
     box-shadow: 0 8px 20px -8px rgba(49, 46, 129, 0.55);
+  }
+  .kpi-card.is-featured > * { position: relative; z-index: 1; }
+  .kpi-card.is-featured::after {
+    content: "food2work";
+    position: absolute;
+    inset-inline-end: 8px;
+    inset-block-end: -5px;
+    font-size: 1.7rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 0.85;
+    color: rgba(255, 255, 255, 0.07);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 95%);
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, transparent 95%);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    z-index: 0;
   }
 
   .kpi-card.is-featured .kpi-label,

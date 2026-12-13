@@ -110,7 +110,7 @@ function ask(label, type = 'text', options = null) {
           h('option', { value: '' }, 'Choose one…'),
           options.map(([val, text]) => h('option', { value: val }, text))
         )
-      : h('input', { id, type, required: '' });
+      : h('input', Object.assign({ id, type, required: '' }, type === 'date' ? { max: new Date().toISOString().slice(0, 10) } : {}));
     const dialog = h('dialog', { class: 'app-dialog', closedby: 'any', 'aria-labelledby': titleId },
       h('h1', { id: titleId }, 'Confirm details'),
       h('form', { method: 'dialog' },
@@ -608,6 +608,14 @@ function filterCurrentView() {
   document.querySelectorAll('#main .kpi-card, #main .pipeline-stage, #main .queue-row, #main .activity-card').forEach(card => {
     card.hidden = !!query && !card.textContent.toLowerCase().includes(query);
   });
+  document.querySelectorAll('#main .queue-list, #main .activity-cards').forEach(wrap => {
+    const prev = wrap.querySelector('.search-empty-msg');
+    if (prev) prev.remove();
+    const items = [...wrap.children];
+    if (query && items.length && items.every(el => el.hidden)) {
+      wrap.append(h('p', { class: 'empty-inline search-empty-msg' }, `No matches for "${viewSearch.value.trim()}".`));
+    }
+  });
 }
 viewSearch?.addEventListener('input', filterCurrentView);
 
@@ -665,6 +673,7 @@ function show(v, btn) {
     else b.removeAttribute('aria-current');
   });
   if (!desktopMQ.matches) syncAppSidebar(false, false);
+  window.scrollTo({ top: 0, behavior: 'auto' });
   document.title = `${v.title} | Food2Work App`;
   if (viewTitleEl) {
     if (v.dashboard && S.user) {
