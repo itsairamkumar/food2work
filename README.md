@@ -6,8 +6,6 @@ Food2Work is an India-first pilot platform that connects food assistance, volunt
 
 Food assistance and employment are **independent modules**. Food is never conditional on working, and work is always voluntary.
 
-> **Status: pilot, in development.** See [Current status](#current-status) for exactly what works and what does not. Nothing here has been verified on real GitHub Pages / Apps Script infrastructure until you complete the checks in [Testing](#testing).
-
 ## Authentication, RBAC and security
 
 - Passwords are salted and iterated SHA-256 (Apps Script has no bcrypt/argon2). Tune `CFG.ROUNDS` against login latency.
