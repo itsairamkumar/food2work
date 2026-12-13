@@ -1502,7 +1502,7 @@
     display: grid;
     gap: 16px;
   }
-  /* Compact single-row gradient CTA banner */
+  /* Clean white CTA banner with primary gradient accent */
   .footer-spotlight {
     position: relative;
     overflow: hidden;
@@ -1511,18 +1511,18 @@
     grid-template-rows: auto auto;
     align-items: center;
     gap: 2px 24px;
-    padding: 15px 22px;
+    padding: 16px 22px;
+    border: 1px solid var(--accent-border);
+    border-inline-start: 4px solid var(--primary);
     border-radius: 14px;
-    background:
-      radial-gradient(ellipse 68% 60% at 85% 50%, rgba(255, 255, 255, 0.12), transparent 70%),
-      var(--primary-gradient);
-    color: #FFFFFF;
-    box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.28);
+    background: #FFFFFF;
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
   }
   .footer-spotlight h2 {
     grid-column: 1;
     grid-row: 1;
-    color: #FFFFFF;
+    color: var(--ink);
     font-size: clamp(1.02rem, 1.45vw, 1.18rem);
     line-height: 1.25;
     letter-spacing: -0.02em;
@@ -1530,7 +1530,7 @@
   .footer-spotlight p {
     grid-column: 1;
     grid-row: 2;
-    color: #CBD5E1;
+    color: var(--ink-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
     max-inline-size: 72ch;
@@ -1550,37 +1550,37 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 36px;
-    padding: 6px 14px;
+    min-block-size: 38px;
+    padding: 7px 15px;
     border-radius: 8px;
-    background: #FFFFFF;
-    color: var(--navy);
+    background: var(--primary-gradient);
+    color: #FFFFFF;
     font-size: 0.8125rem;
-    font-weight: 700;
+    font-weight: 650;
     text-decoration: none;
     white-space: nowrap;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
-    transition: transform 0.14s ease, background-color 0.14s ease;
+    box-shadow: 0 6px 14px -6px rgba(49, 46, 129, 0.45);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
   }
-  .footer-btn-white:hover { background: #EEF2FF; color: var(--primary); transform: translateY(-1px); }
+  .footer-btn-white:hover { background: var(--primary-gradient-hover); color: #FFFFFF; transform: translateY(-1px); box-shadow: 0 8px 18px -6px rgba(49, 46, 129, 0.55); }
   .footer-btn-ghost {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 36px;
-    padding: 6px 13px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    min-block-size: 38px;
+    padding: 7px 14px;
+    border: 1px solid var(--border-strong);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #FFFFFF;
+    background: #FFFFFF;
+    color: var(--ink);
     font-size: 0.8125rem;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
-    transition: background-color 0.14s ease, border-color 0.14s ease;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
-  .footer-btn-ghost:hover { background: rgba(255, 255, 255, 0.18); border-color: #FFFFFF; color: #FFFFFF; }
+  .footer-btn-ghost:hover { background: var(--surface-alt); border-color: var(--primary); color: var(--primary); }
 
   /* Floating white elevated footer card */
   .footer-card {
