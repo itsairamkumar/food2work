@@ -2,99 +2,201 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#151b30">
-  <title>Request help | Food2Work</title>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0F172A">
+  <title>Request Help | Food2Work</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/portal.css">
 </head>
 <body class="portal-body">
   <a class="skip-link" href="#portal-main">Skip to main content</a>
   <header class="portal-topbar">
-    <a class="portal-brand" href="../index.html" aria-label="Food2Work home"><span class="portal-brand-mark">f2w</span><span>food2work</span></a>
-    <nav aria-label="Primary navigation"><a href="../index.html">Home</a><a href="index.html">Partner sign in</a></nav>
+    <a class="portal-brand" href="../index.html" aria-label="Food2Work home">
+      <span class="portal-brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 39h40c-3.2 10.5-11 16.5-20 16.5S15.2 49.5 12 39z" fill="#a5b4fc"/><path d="M32 34V10M24 18.5L32 10l8 8.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 31.5c0-6 5-10.5 11.5-10.5 0 6-5 10.5-11.5 10.5z" fill="#ffffff"/><path d="M51 31.5c0-6-5-10.5-11.5-10.5 0 6 5 10.5 11.5 10.5z" fill="#c7d2fe"/></svg></span>
+      <span>food<span>2</span>work</span>
+      <span class="portal-badge">Help Portal</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="../index.html">Website</a>
+      <a href="../food-assistance.html">Guide</a>
+      <a class="portal-signin-link" href="index.html">Partner sign in ↗</a>
+    </nav>
   </header>
-  <main id="portal-main" class="portal-main">
+
+  <main id="portal-main" class="portal-main" tabindex="-1">
     <section class="portal-intro">
-      <p class="portal-kicker">Local support, without an account</p>
-      <h1>Help should start<br><em>with being heard.</em></h1>
-      <p>Request food assistance for your household, refer someone who may need support, or check an existing request. Food support is never tied to employment.</p>
-      <div class="portal-trust"><span aria-hidden="true">●</span> Your tracking code is private. Keep it somewhere safe.</div>
+      <p class="portal-kicker">Track 01 · No Account Required</p>
+      <h1>Help should start <em>with being heard.</em></h1>
+      <p>Request household food assistance privately, refer someone who may need support, or track an existing request using your 16-character private code.</p>
+      <ul class="portal-safeguards" aria-label="Privacy guarantees">
+        <li>
+          <span class="portal-safe-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z" stroke-linejoin="round"/></svg></span>
+          <span>Never linked to work or employment</span>
+        </li>
+        <li>
+          <span class="portal-safe-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke-linecap="round"/></svg></span>
+          <span>Tracking code shown once &amp; hashed on server</span>
+        </li>
+        <li>
+          <span class="portal-safe-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/></svg></span>
+          <span>GPS coordinates shared only if you choose</span>
+        </li>
+      </ul>
     </section>
+
     <section class="portal-workspace" aria-label="Help request tools">
-      <div class="portal-tabs" role="tablist" aria-label="Choose a task">
-        <button type="button" class="portal-tab is-active" role="tab" aria-selected="true" aria-controls="food-panel" data-panel="food-panel">Request food</button>
-        <button type="button" class="portal-tab" role="tab" aria-selected="false" aria-controls="report-panel" data-panel="report-panel">Refer someone</button>
-        <button type="button" class="portal-tab" role="tab" aria-selected="false" aria-controls="track-panel" data-panel="track-panel">Track request</button>
+      <div class="portal-workspace-head">
+        <div class="portal-tabs" role="tablist" aria-label="Choose a task">
+          <button type="button" class="portal-tab is-active" role="tab" aria-selected="true" aria-controls="food-panel" data-panel="food-panel">Request food</button>
+          <button type="button" class="portal-tab" role="tab" aria-selected="false" aria-controls="report-panel" data-panel="report-panel">Refer someone</button>
+          <button type="button" class="portal-tab" role="tab" aria-selected="false" aria-controls="track-panel" data-panel="track-panel">Track request</button>
+        </div>
       </div>
+
       <div id="portal-message" class="portal-message" role="status" aria-live="polite" hidden></div>
+
       <section id="food-panel" class="portal-panel" role="tabpanel">
-        <div class="portal-panel-heading"><span>01 / FOOD ASSISTANCE</span><h2>Tell us what your household needs</h2><p>Share enough detail for a local partner to follow up. Required fields are marked.</p></div>
-        <form data-action="public.food.request" class="portal-form">
-          <div class="portal-fields">
-            <label>Full name<input name="name" autocomplete="name" maxlength="80" required></label>
-            <label>Mobile number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required></label>
-            <label>Email address <small>optional</small><input name="email" type="email" autocomplete="email"></label>
-            <label>State<input name="state" autocomplete="address-level1" required></label>
-            <label>District<input name="district" required></label>
-            <label>City / town<input name="city" autocomplete="address-level2" required></label>
-            <label class="field-wide">House number, street and area<textarea name="address" rows="2" maxlength="300" autocomplete="street-address" required></textarea></label>
-            <label>PIN code<input name="pinCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-            <label>Household size<input name="householdSize" type="number" min="1" max="30" value="1" required></label>
-            <label>Monthly household income <small>optional</small><input name="monthlyIncome" inputmode="numeric"></label>
-            <label>Employment status<select name="employmentStatus"><option value="">Choose one</option><option>Employed</option><option>Seasonal work</option><option>Unemployed</option><option>Unable to work</option><option>Prefer not to say</option></select></label>
-            <label>Help category<select name="category" required><option value="">Choose a category</option><option>Food assistance</option><option>Emergency food support</option></select></label>
-            <label class="field-wide">What food support is needed?<textarea name="need" rows="3" maxlength="500" required></textarea></label>
+        <div class="portal-panel-heading">
+          <span>01 / Food Assistance</span>
+          <h2>Tell us what your household needs</h2>
+          <p>Share essential contact and address details so an authorised local NGO partner can follow up safely.</p>
+        </div>
+        <form data-action="public.food.request" class="portal-form" novalidate>
+          <div class="form-group is-first">
+            <h3 class="form-group-title">Contact Details</h3>
+            <div class="portal-fields">
+              <label><span class="field-caption">Full name</span><input name="name" autocomplete="name" maxlength="80" placeholder="Full name" required></label>
+              <label><span class="field-caption">Mobile number</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="10-digit mobile number" required></label>
+              <label class="field-wide"><span class="field-caption">Email address <small>Optional</small></span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.org"></label>
+            </div>
           </div>
+
+          <div class="form-group">
+            <div class="form-group-head">
+              <h3 class="form-group-title">Location &amp; Address</h3>
+              <button type="button" class="portal-location">◎ Use current location</button>
+              <span class="portal-location-status" aria-live="polite"></span>
+            </div>
+            <div class="portal-fields cols-3">
+              <label><span class="field-caption">State</span><input name="state" autocomplete="address-level1" required></label>
+              <label><span class="field-caption">District</span><input name="district" required></label>
+              <label><span class="field-caption">City / town</span><input name="city" autocomplete="address-level2" required></label>
+            </div>
+            <div class="portal-fields">
+              <label><span class="field-caption">PIN code</span><input name="pinCode" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN" required></label>
+              <label><span class="field-caption">House number, street &amp; area</span><input name="address" maxlength="300" autocomplete="street-address" placeholder="Street, landmark, locality" required></label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <h3 class="form-group-title">Household &amp; Need</h3>
+            <div class="portal-fields">
+              <label><span class="field-caption">Household size</span><input name="householdSize" type="number" min="1" max="30" value="1" inputmode="numeric" required></label>
+              <label><span class="field-caption">Monthly income <small>Optional</small></span><input name="monthlyIncome" inputmode="numeric" placeholder="Optional estimate (₹)"></label>
+              <label><span class="field-caption">Employment status <small>Optional</small></span><select name="employmentStatus"><option value="">Choose one</option><option>Employed</option><option>Seasonal work</option><option>Unemployed</option><option>Unable to work</option><option>Prefer not to say</option></select></label>
+              <label><span class="field-caption">Help category</span><select name="category" required><option value="">Choose a category</option><option>Food assistance</option><option>Emergency food support</option></select></label>
+              <label class="field-wide"><span class="field-caption">What food support is needed?</span><textarea name="need" rows="3" maxlength="500" placeholder="Example: basic grains, lentils, or urgent groceries" required></textarea></label>
+            </div>
+          </div>
+
           <input name="lat" type="hidden"><input name="lng" type="hidden"><input name="website" class="portal-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <button type="button" class="portal-location">◎ Add current location</button><span class="portal-location-status" aria-live="polite"></span>
-          <label class="portal-check"><input name="emergency" type="checkbox" value="yes"> This is an emergency request</label>
-          <label class="portal-check portal-consent"><input name="consent" type="checkbox" value="yes" required>I confirm these details are accurate and consent to a local support partner contacting me about this request.</label>
-          <button type="submit" class="portal-submit">Send food request <span aria-hidden="true">→</span></button>
+          <div class="portal-checks-box">
+            <label class="portal-check"><input name="emergency" type="checkbox" value="yes"><span><strong>Emergency request</strong> — mark if the household faces an immediate food shortage.</span></label>
+            <label class="portal-check portal-consent"><input name="consent" type="checkbox" value="yes" required><span>I confirm these details are accurate and consent to a local support partner contacting me about this request.</span></label>
+          </div>
+          <button type="submit" class="portal-submit"><span>Send food request</span><span class="portal-arrow" aria-hidden="true">→</span></button>
         </form>
       </section>
+
       <section id="report-panel" class="portal-panel" role="tabpanel" hidden>
-        <div class="portal-panel-heading"><span>02 / COMMUNITY REFERRAL</span><h2>Let us know who could use support</h2><p>Only share information you have permission to provide. Anonymous reports are accepted.</p></div>
-        <form data-action="public.help.report" class="portal-form">
-          <div class="portal-fields">
-            <label>Person's name<input name="personName" maxlength="80" required></label>
-            <label>Person's contact number <small>optional</small><input name="phone" type="tel" inputmode="tel"></label>
-            <label>Your name <small>optional if anonymous</small><input name="reporterName" maxlength="80"></label>
-            <label>Your email <small>optional</small><input name="reporterEmail" type="email"></label>
-            <label>State<input name="state" required></label>
-            <label>District<input name="district" required></label>
-            <label>City / town<input name="city" required></label>
-            <label>PIN code<input name="pinCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-            <label class="field-wide">Complete address<textarea name="address" rows="2" maxlength="300" required></textarea></label>
-            <label>Help category<select name="category" required><option value="">Choose a category</option><option>Food assistance</option><option>Financial assistance</option><option>Medical assistance</option><option>Employment assistance</option><option>Emergency assistance</option></select></label>
-            <label>Family details <small>optional, if known</small><input name="familyDetails" maxlength="300"></label>
-            <label class="field-wide">Describe the situation<textarea name="description" rows="4" minlength="20" maxlength="700" required></textarea></label>
+        <div class="portal-panel-heading">
+          <span>02 / Community Referral</span>
+          <h2>Let us know who could use support</h2>
+          <p>Refer a person or family needing urgent assistance. You may submit anonymously if preferred.</p>
+        </div>
+        <form data-action="public.help.report" class="portal-form" novalidate>
+          <div class="form-group is-first">
+            <h3 class="form-group-title">Person &amp; Reporter Details</h3>
+            <div class="portal-fields">
+              <label><span class="field-caption">Person's name</span><input name="personName" maxlength="80" required></label>
+              <label><span class="field-caption">Person's phone <small>Optional</small></span><input name="phone" type="tel" inputmode="tel"></label>
+              <label><span class="field-caption">Your name <small>Optional</small></span><input name="reporterName" autocomplete="name" maxlength="80"></label>
+              <label><span class="field-caption">Your email <small>Optional</small></span><input name="reporterEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false"></label>
+            </div>
           </div>
+
+          <div class="form-group">
+            <div class="form-group-head">
+              <h3 class="form-group-title">Location &amp; Address</h3>
+              <button type="button" class="portal-location">◎ Use current location</button>
+              <span class="portal-location-status" aria-live="polite"></span>
+            </div>
+            <div class="portal-fields cols-3">
+              <label><span class="field-caption">State</span><input name="state" autocomplete="address-level1" required></label>
+              <label><span class="field-caption">District</span><input name="district" required></label>
+              <label><span class="field-caption">City / town</span><input name="city" autocomplete="address-level2" required></label>
+            </div>
+            <div class="portal-fields">
+              <label><span class="field-caption">PIN code</span><input name="pinCode" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN" required></label>
+              <label><span class="field-caption">Complete address</span><input name="address" maxlength="300" autocomplete="street-address" placeholder="Street, landmark, locality" required></label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <h3 class="form-group-title">Situation Summary</h3>
+            <div class="portal-fields">
+              <label><span class="field-caption">Help category</span><select name="category" required><option value="">Choose a category</option><option>Food assistance</option><option>Financial assistance</option><option>Medical assistance</option><option>Employment assistance</option><option>Emergency assistance</option></select></label>
+              <label><span class="field-caption">Family details <small>Optional</small></span><input name="familyDetails" maxlength="300"></label>
+              <label class="field-wide"><span class="field-caption">Describe the situation <small>Min 20 chars</small></span><textarea name="description" rows="3" minlength="20" maxlength="700" required></textarea></label>
+            </div>
+          </div>
+
           <input name="lat" type="hidden"><input name="lng" type="hidden"><input name="website" class="portal-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <button type="button" class="portal-location">◎ Add current location</button><span class="portal-location-status" aria-live="polite"></span>
-          <label class="portal-check"><input name="anonymous" type="checkbox" value="yes"> Submit this report anonymously</label>
-          <label class="portal-check portal-consent"><input name="consent" type="checkbox" value="yes" required>I confirm this report is made in good faith and consent to the information being reviewed by a local support partner.</label>
-          <button type="submit" class="portal-submit">Send community referral <span aria-hidden="true">→</span></button>
+          <div class="portal-checks-box">
+            <label class="portal-check"><input name="anonymous" type="checkbox" value="yes"><span><strong>Submit anonymously</strong> — omit my name and email from assigned staff view.</span></label>
+            <label class="portal-check portal-consent"><input name="consent" type="checkbox" value="yes" required><span>I confirm this report is made in good faith and consent to review by an authorised local partner.</span></label>
+          </div>
+          <button type="submit" class="portal-submit"><span>Send community referral</span><span class="portal-arrow" aria-hidden="true">→</span></button>
         </form>
       </section>
+
       <section id="track-panel" class="portal-panel" role="tabpanel" hidden>
-        <div class="portal-panel-heading"><span>03 / REQUEST STATUS</span><h2>Follow your request</h2><p>Enter the request ID and private tracking code shown after submission.</p></div>
-        <form id="track-form" class="portal-form">
-          <div class="portal-fields portal-fields-track">
-            <label>Request ID<input name="id" autocomplete="off" required></label>
-            <label>Private tracking code<input name="trackingCode" autocomplete="off" required></label>
+        <div class="portal-panel-heading">
+          <span>03 / Request Status</span>
+          <h2>Follow your request</h2>
+          <p>Enter your Request ID and 16-character private tracking code shown after submission. Public checks never show names or addresses.</p>
+        </div>
+        <form id="track-form" class="portal-form" novalidate>
+          <div class="form-group is-first">
+            <h3 class="form-group-title">Lookup Credentials</h3>
+            <div class="portal-fields portal-fields-track">
+              <label><span class="field-caption">Request ID</span><input name="id" placeholder="e.g. FOOD-00001" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" required></label>
+              <label><span class="field-caption">Private tracking code</span><input name="trackingCode" placeholder="16-character code" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" required></label>
+            </div>
           </div>
-          <button type="submit" class="portal-submit">Check status <span aria-hidden="true">→</span></button>
+          <button type="submit" class="portal-submit"><span>Check status</span><span class="portal-arrow" aria-hidden="true">→</span></button>
         </form>
         <div id="track-result" class="track-result" aria-live="polite"></div>
       </section>
     </section>
   </main>
-  <footer class="portal-footer"><span>Food2Work</span><span>Food assistance is independent of employment.</span><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../contact.html">Support</a></footer>
+
+  <footer class="portal-footer">
+    <span>Food2Work Help Portal</span>
+    <span>Food assistance stays strictly independent from employment.</span>
+    <div class="portal-footer-links">
+      <a href="../privacy.html">Privacy</a>
+      <a href="../terms.html">Terms</a>
+      <a href="../contact.html">Support</a>
+    </div>
+  </footer>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/assistance.js" defer></script>
 </body>

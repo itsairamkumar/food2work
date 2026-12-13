@@ -1,5 +1,5 @@
 // Public-site worker: caches static public pages only. Never touches /app/ or API calls.
-const V = 'f2w-public-v3';
+const V = 'f2w-public-v33';
 const FILES = [
   './',
   'index.html',

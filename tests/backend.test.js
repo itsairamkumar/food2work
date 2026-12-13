@@ -13,6 +13,7 @@ const sb = { console,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
   LockService: { getScriptLock: () => ({ waitLock() { lockDepth++; }, releaseLock() { lockDepth--; } }) },
+  ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: t => ({ getContent: () => t, setMimeType() { return this; } }) },
   Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, t) => { if (lockDepth) digestCallsUnderLock++; return crypto.createHash('sha256').update(t).digest(); }, base64Encode: b => Buffer.from(b).toString('base64') } };
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../apps-script/Code.gs'), 'utf8'), sb);
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL:', m)); };
@@ -156,6 +157,27 @@ const good = (r, m) => { ok(r.success, m + ' -> ' + JSON.stringify(r).slice(0, 1
   ok(digestCallsUnderLock === 0, 'password hashing stays outside the shared write lock');
   const packedUsers = JSON.parse(cache.get('tbl2_Users') || 'null');
   ok(!!packedUsers && Array.isArray(packedUsers[0]) && Array.isArray(packedUsers[1]), 'user rows use compact cache representation');
+  // New security, validation, and performance checks
+  const bt2 = good(login('ben@x.org'), 'ben relogin').token;
+  const me = good(call('auth.me', {}, A), 'auth.me');
+  ok(me && me.id && !('_exp' in me), 'auth.me strips internal _exp');
+  err(call('auth.login', { email: 'admin@x.org', password: 'x'.repeat(200) }), 'AUTH_FAILED', 'oversized password rejected');
+  err(call('food.request', { regionId: 'R1', need: 'Rice', householdSize: 2, ngoId: 'NGO-99999' }, bt2), 'VALIDATION_ERROR', 'invalid ngoId in food.request rejected');
+  err(call('activity.create', { title: 'Drive', date: today, ngoId: 'NGO-99999' }, A), 'VALIDATION_ERROR', 'invalid ngoId in activity.create rejected');
+  err(call('job.create', { title: 'Old Job', description: 'Past deadline test job', city: 'Kolkata', hours: '9-5', duration: '1 day', workers: 1, pay: 400, deadline: '2020-01-01' }, et), 'VALIDATION_ERROR', 'past job deadline rejected');
+  err(call('employer.verify', { id: emp.id }, A), 'INVALID_STATE', 'duplicate employer verification rejected');
+  err(call('attendance.verify', { id: at }, et), 'INVALID_STATE', 'duplicate attendance verification rejected');
+  err(call('public.food.request', Object.assign({}, guestFoodPayload, { phone: '9876543219', pinCode: '760009', lat: '20.5' })), 'VALIDATION_ERROR', 'unpaired lat without lng rejected');
+  const t2 = good(call('support.create', { category: 'Other', subject: 'Second ticket', body: 'Testing notification readAll flow.' }, bt2), 'second ticket').id;
+  good(call('support.update', { id: t2, status: 'Resolved', response: 'Done and verified.' }, A), 'resolve second ticket');
+  ok(good(call('notification.readAll', {}, bt2), 'notification readAll').updated >= 1, 'notification.readAll marks unread notifications');
+  ok(good(call('notification.my', {}, bt2), 'notifications after readAll').every(n => n.read === 'yes'), 'all notifications marked read');
+  const ov = good(call('admin.overview', {}, A), 'overview with tailRows');
+  ok(ov && ov.byRole && ov.payByStatus && Array.isArray(ov.recentActivity) && ov.recentActivity.length <= 15, 'overview includes breakdowns and bounded recentActivity');
+  ok(sb.str_('=IMPORTXML("http://evil")', 80) === 'IMPORTXML("http://evil")', 'str_ strips leading formula trigger =');
+  const bigPost = JSON.parse(sb.doPost({ postData: { contents: 'x'.repeat(40000) } }).getContent());
+  err(bigPost, 'VALIDATION_ERROR', 'oversized doPost rejected cleanly');
+  if (fail) process.exitCode = 1;
   console.log(`passed ${pass}, failed ${fail}`);
 })();
 function await0(x) { return x; }

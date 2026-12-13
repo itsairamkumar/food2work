@@ -12,11 +12,17 @@
   $('ping').onclick=async()=>{
     if(!execUrl)return show('Run "Check backend" first.',false);
     $('ping').disabled=true;
-    const started=performance.now();
     try{
-      const r=await fetch(execUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'system.health',requestId:'diag-'+Date.now()})});
-      const elapsed=Math.round(performance.now()-started),body=await r.json();
-      show('API round trip: '+elapsed+' ms'+(r.ok?'':' (HTTP '+r.status+')')+'\n\n'+JSON.stringify(body,null,2),r.ok&&body.success===true);
+      const pingOnce=async()=>{
+        const started=performance.now();
+        const r=await fetch(execUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'system.health',requestId:'diag-'+Date.now()})});
+        const elapsed=Math.round(performance.now()-started),body=await r.json();
+        return{r,elapsed,body};
+      };
+      const first=await pingOnce();
+      const srv=typeof first.body.serverMs==='number'?first.body.serverMs:0;
+      const net=Math.max(0,first.elapsed-srv);
+      show('API round trip: '+first.elapsed+' ms (GAS compute: '+srv+' ms | Google /exec redirect & network: '+net+' ms)'+(first.r.ok?'':' (HTTP '+first.r.status+')')+'\n\n'+JSON.stringify(first.body,null,2),first.r.ok&&first.body.success===true);
     }catch(e){show('POST failed: '+e.message,false);}
     $('ping').disabled=false;
   };

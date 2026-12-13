@@ -11,12 +11,10 @@
   const sheet = document.getElementById('mobile-sheet');
   const sheetClose = sheet?.querySelector('.sheet-close');
 
-  /* Mark Explore button active if one of its mega-panel links is current page */
   if (exploreBtn && megaPanel?.querySelector('a[aria-current="page"]')) {
     exploreBtn.classList.add('has-active');
   }
 
-  /* Mega-menu toggle (works reliably without external polyfills) */
   const setMegaOpen = (open, returnFocus = false) => {
     if (!exploreBtn || !megaPanel) return;
     megaPanel.hidden = !open;
@@ -50,7 +48,6 @@
     });
   }
 
-  /* Smart scroll show/hide on floating dock */
   if (headerWrap) {
     let lastY = Math.max(0, window.scrollY);
     let ticking = false;
@@ -89,7 +86,6 @@
     updateHeader();
   }
 
-  /* Mobile slide-over navigation sheet (<dialog>) */
   if (sheet && menuToggle) {
     const openSheet = () => {
       if (sheet.open) return;
@@ -131,7 +127,6 @@
     }, { passive: true });
   }
 
-  /* Compact, switchable tracks for short mobile viewports */
   const homeHero = document.querySelector('.home-hero');
   const mobileTrackButtons = [...document.querySelectorAll('.mobile-track-tabs [data-track]')];
   if (homeHero && mobileTrackButtons.length) {
@@ -139,13 +134,16 @@
       button.addEventListener('click', () => {
         const selectedId = button.getAttribute('aria-controls');
         mobileTrackButtons.forEach((tab) => {
-          const selected = tab === button;
-          tab.setAttribute('aria-pressed', String(selected));
+          tab.setAttribute('aria-pressed', String(tab === button));
         });
         homeHero.querySelectorAll('.home-panel').forEach((panel) => {
           panel.classList.toggle('is-active', panel.id === selectedId);
         });
       });
     });
+  }
+
+  if ('serviceWorker' in navigator && !location.pathname.includes('/app/')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();

@@ -1,6 +1,6 @@
 /** Food2Work backend (Apps Script V8). Run setup() once from the editor, then deploy as Web App (Execute as: Me, Access: Anyone). */
-const CFG = { VERSION: '0.3.0', SCHEMA: 2, SESSION_H: 12, MAX_FAILS: 5, CLIENT_RATE: 550, LOCK_S: 900, ROUNDS: 2000, FAST_ROUNDS: 600,
-  CACHE_TTL: 300, MAX_CACHE_BYTES: 90000,
+const CFG = { VERSION: '0.4.0', SCHEMA: 2, SESSION_H: 12, MAX_FAILS: 5, CLIENT_RATE: 550, LOCK_S: 900, ROUNDS: 2000, FAST_ROUNDS: 600, V3_ROUNDS: 200,
+  CACHE_TTL: 300, OVERVIEW_TTL: 30, MAX_CACHE_BYTES: 90000, CHUNK_BYTES: 80000, MAX_CACHE_CHUNKS: 8,
   PUBLIC_ROLES: ['Worker', 'Beneficiary', 'Donor', 'Volunteer', 'Employer / Business'],
   STAFF_ROLES: ['Regional Administrator', 'NGO Partner', 'NGO Administrator', 'NGO Staff'] };
 
@@ -49,10 +49,12 @@ const ROLE_PERMS = {
 };
 
 /* ---------- per-execution memoization ---------- */
-let _dbId = null, _ss = null, _sheets = {}, _headers = {}, _memRows = {};
+let _dbId = null, _ss = null, _sheets = {}, _headers = {}, _memRows = {}, _props = null, _cache = null;
+function props_() { return _props || (_props = PropertiesService.getScriptProperties()); }
+function cache_() { return _cache || (_cache = CacheService.getScriptCache()); }
 function resetMem_(full) {
   _memRows = {};
-  if (full) { _dbId = null; _ss = null; _sheets = {}; _headers = {}; }
+  if (full) { _dbId = null; _ss = null; _sheets = {}; _headers = {}; _props = null; _cache = null; }
 }
 
 /* ---------- entry points ---------- */
@@ -65,6 +67,12 @@ function doGet(e) {
   }
 }
 function doPost(e) {
+  if (!e || !e.postData || typeof e.postData.contents !== 'string') {
+    return out_({ success: false, message: 'Invalid request', errorCode: 'BAD_JSON' });
+  }
+  if (e.postData.contents.length > 32768) {
+    return out_({ success: false, message: 'Request payload is too large', errorCode: 'VALIDATION_ERROR' });
+  }
   let req;
   try { req = JSON.parse(e.postData.contents); }
   catch (x) { return out_({ success: false, message: 'Invalid request', errorCode: 'BAD_JSON' }); }
@@ -73,7 +81,7 @@ function doPost(e) {
 function include(n) { return HtmlService.createHtmlOutputFromFile(n).getContent(); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function healthStatus() {
-  return { version: CFG.VERSION, schema: CFG.SCHEMA, dbReady: !!PropertiesService.getScriptProperties().getProperty('DB_ID'), execUrl: ScriptApp.getService().getUrl() };
+  return { version: CFG.VERSION, schema: CFG.SCHEMA, dbReady: !!props_().getProperty('DB_ID'), execUrl: ScriptApp.getService().getUrl() };
 }
 
 /* ---------- router ---------- */
@@ -82,7 +90,7 @@ const ROUTES = {
   'auth.register': { mut: true, fn: register_ },
   'auth.login': { fn: login_ },
   'auth.logout': { auth: true, fn: logout_ },
-  'auth.me': { auth: true, fn: (p, u) => u },
+  'auth.me': { auth: true, fn: (p, u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, regionId: u.regionId, ngoId: u.ngoId }) },
   'admin.createStaff': { mut: true, perm: 'admin.users', fn: createStaff_ },
   'admin.overview': { perm: 'admin.overview', fn: adminOverview_ },
   'ngo.create': { mut: true, perm: 'admin.users', fn: ngoCreate_ },
@@ -99,6 +107,7 @@ const ROUTES = {
   'support.update': { mut: true, perm: 'support.manage', fn: supportUpdate_ },
   'notification.my': { auth: true, fn: notificationMy_ },
   'notification.read': { mut: true, auth: true, fn: notificationRead_ },
+  'notification.readAll': { mut: true, auth: true, fn: notificationReadAll_ },
   'food.request': { mut: true, perm: 'food.request', fn: foodRequest_ },
   'food.my': { perm: 'food.own', fn: foodMy_ },
   'food.list': { perm: 'food.review', fn: foodList_ },
@@ -145,6 +154,7 @@ const ROUTES = {
 };
 
 function handle_(req) {
+  const t0 = Date.now();
   resetMem_(false);
   const rid = String((req && req.requestId) || '').slice(0, 64);
   try {
@@ -157,15 +167,15 @@ function handle_(req) {
       if (!user) throw err_('UNAUTHENTICATED', 'Please sign in');
       if (r.perm && !can_(user, r.perm)) throw err_('FORBIDDEN', 'You are not permitted to do this');
     }
-    const cache = CacheService.getScriptCache();
-    const ck = r.mut ? 'r_' + sha_((user ? user.id : 'anon') + req.action + rid) : null;
+    const cache = cache_();
+    const ck = r.mut ? 'r_' + sha_((user ? user.id : 'anon') + '|' + req.action + '|' + rid) : null;
     if (ck) { const hit = cache.get(ck); if (hit) return JSON.parse(hit); }
-    const res = { success: true, message: 'OK', data: r.fn(req.payload || {}, user, req), requestId: rid };
+    const res = { success: true, message: 'OK', data: r.fn(req.payload || {}, user, req), requestId: rid, serverMs: Date.now() - t0 };
     if (ck) { try { cache.put(ck, JSON.stringify(res), 600); } catch (ce) {} }
     return res;
   } catch (e) {
     if (!e.code) log_('ERROR', String(e && e.stack || e));
-    return { success: false, message: e.code ? e.message : 'Unable to process your request', errorCode: e.code || 'INTERNAL_ERROR', requestId: rid };
+    return { success: false, message: e.code ? e.message : 'Unable to process your request', errorCode: e.code || 'INTERNAL_ERROR', requestId: rid, serverMs: Date.now() - t0 };
   }
 }
 function err_(code, msg) { const e = new Error(msg); e.code = code; return e; }
@@ -176,7 +186,7 @@ function setup() { return initDb_(); }
 function initDb_() {
   return withLock_(() => {
     resetMem_(true);
-    const props = PropertiesService.getScriptProperties();
+    const props = props_();
     const id = props.getProperty('DB_ID');
     const ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('Food2Work Database');
     if (!id) props.setProperty('DB_ID', ss.getId());
@@ -190,7 +200,11 @@ function initDb_() {
       if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, sh.getMaxRows(), SCHEMA[n].length).setNumberFormat('@'); report.push('created ' + n); }
       const cur = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
       const missing = SCHEMA[n].filter(c => cur.indexOf(c) < 0);
-      if (missing.length) { sh.getRange(1, cur.length + 1, 1, missing.length).setValues([missing]); report.push(n + ' +' + missing.join(',')); }
+      if (missing.length) {
+        sh.getRange(1, cur.length + 1, sh.getMaxRows(), missing.length).setNumberFormat('@');
+        sh.getRange(1, cur.length + 1, 1, missing.length).setValues([missing]);
+        report.push(n + ' +' + missing.join(','));
+      }
       sh.setFrozenRows(1);
       _sheets[n] = sh;
       delete _headers[n];
@@ -205,10 +219,10 @@ function initDb_() {
     return report;
   });
 }
-function seed_(ss, name, rows) { const sh = ss.getSheetByName(name); if (sh.getLastRow() < 2 && rows.length) sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows); }
+function seed_(ss, name, rows) { const sh = _sheets[name] || ss.getSheetByName(name); if (sh.getLastRow() < 2 && rows.length) sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows); }
 function db_() {
   if (_ss) return _ss;
-  if (!_dbId) _dbId = PropertiesService.getScriptProperties().getProperty('DB_ID');
+  if (!_dbId) _dbId = props_().getProperty('DB_ID');
   if (!_dbId) throw err_('NOT_INITIALISED', 'Backend not initialised');
   _ss = SpreadsheetApp.openById(_dbId);
   return _ss;
@@ -222,9 +236,9 @@ function sheet_(n) {
 }
 function headers_(n) {
   if (_headers[n]) return _headers[n];
-  const cache = CacheService.getScriptCache();
+  const cache = cache_();
   const hit = cache.get('hdr_' + n);
-  if (hit) { _headers[n] = JSON.parse(hit); return _headers[n]; }
+  if (hit) { try { _headers[n] = JSON.parse(hit); return _headers[n]; } catch (e) {} }
   const sh = sheet_(n);
   const cols = sh.getLastColumn();
   const h = cols ? sh.getRange(1, 1, 1, cols).getValues()[0].map(String) : (SCHEMA[n] || []);
@@ -235,18 +249,32 @@ function headers_(n) {
 function invalidate_(n) {
   delete _memRows[n];
   try {
-    const cache = CacheService.getScriptCache();
-    cache.remove('tbl2_' + n);
-    cache.remove('tbl_' + n); // retire the pre-packed cache key during rollout
+    const cache = cache_();
+    const keys = ['tbl2_' + n, 'tbl_' + n, 'ov_v1'];
+    for (let i = 0; i < CFG.MAX_CACHE_CHUNKS; i++) keys.push('tbl2_' + n + '_c' + i);
+    if (typeof cache.removeAll === 'function') cache.removeAll(keys);
+    else { cache.remove('tbl2_' + n); cache.remove('tbl_' + n); cache.remove('ov_v1'); }
   } catch (e) {}
 }
 const NO_TBL_CACHE = { AuditLogs: 1, SystemLogs: 1 };
-function rowObjects_(h, matrix) {
+function rowObjects_(h, matrix, startRow) {
+  const base = startRow || 2;
   return matrix.map((r, i) => {
-    const o = { _row: i + 2 };
+    const o = { _row: i + base };
     for (let j = 0; j < h.length; j++) o[h[j]] = r[j] === undefined ? '' : String(r[j]);
     return o;
   });
+}
+function tailRows_(n, count) {
+  const sh = sheet_(n);
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const h = headers_(n);
+  if (!h.length) return [];
+  const startRow = Math.max(2, lastRow - count + 1);
+  const numRows = lastRow - startRow + 1;
+  const v = sh.getRange(startRow, 1, numRows, h.length).getValues();
+  return rowObjects_(h, v, startRow);
 }
 function utf8Bytes_(s) {
   let size = 0;
@@ -262,12 +290,24 @@ function utf8Bytes_(s) {
 }
 function rows_(n) {
   if (_memRows[n]) return _memRows[n];
-  const cache = !NO_TBL_CACHE[n] ? CacheService.getScriptCache() : null;
+  const cache = !NO_TBL_CACHE[n] ? cache_() : null;
   if (cache) {
     const key = 'tbl2_' + n, hit = cache.get(key);
     if (hit) {
       try {
-        const packed = JSON.parse(hit), h = packed[0], matrix = packed[1];
+        let packed = JSON.parse(hit);
+        if (packed && !Array.isArray(packed) && packed.chunked && packed.count > 0) {
+          const keys = [];
+          for (let i = 0; i < packed.count; i++) keys.push(key + '_c' + i);
+          const got = typeof cache.getAll === 'function' ? cache.getAll(keys) : keys.reduce((m, k) => { const v = cache.get(k); if (v) m[k] = v; return m; }, {});
+          let joined = '';
+          for (let i = 0; i < keys.length; i++) {
+            if (!got[keys[i]]) { joined = ''; break; }
+            joined += got[keys[i]];
+          }
+          packed = joined ? JSON.parse(joined) : null;
+        }
+        const h = packed && packed[0], matrix = packed && packed[1];
         if (Array.isArray(h) && Array.isArray(matrix)) {
           _headers[n] = h.map(String);
           _memRows[n] = rowObjects_(_headers[n], matrix);
@@ -285,10 +325,19 @@ function rows_(n) {
   _memRows[n] = out;
   if (cache) {
     try {
-      // Store the header once and each row as a compact value array. This fits
-      // substantially more rows under CacheService's per-item byte limit.
+      // Store header once and rows as compact value arrays; chunk large tables across multiple cache entries.
       const packed = JSON.stringify([h, v.map(r => h.map((_, j) => r[j] === undefined ? '' : String(r[j])))]);
-      if (utf8Bytes_(packed) < CFG.MAX_CACHE_BYTES) cache.put('tbl2_' + n, packed, CFG.CACHE_TTL);
+      if (utf8Bytes_(packed) < CFG.MAX_CACHE_BYTES) {
+        cache.put('tbl2_' + n, packed, CFG.CACHE_TTL);
+      } else {
+        const count = Math.ceil(packed.length / CFG.CHUNK_BYTES);
+        if (count <= CFG.MAX_CACHE_CHUNKS) {
+          const batch = { ['tbl2_' + n]: JSON.stringify({ chunked: true, count }) };
+          for (let i = 0; i < count; i++) batch['tbl2_' + n + '_c' + i] = packed.slice(i * CFG.CHUNK_BYTES, (i + 1) * CFG.CHUNK_BYTES);
+          if (typeof cache.putAll === 'function') cache.putAll(batch, CFG.CACHE_TTL);
+          else Object.keys(batch).forEach(k => cache.put(k, batch[k], CFG.CACHE_TTL));
+        }
+      }
     } catch (e) {}
   }
   return out;
@@ -297,12 +346,14 @@ function appendBatch_(n, list) {
   if (!list.length) return;
   const sh = sheet_(n), h = headers_(n);
   const matrix = list.map(o => h.map(k => o[k] === undefined ? '' : String(o[k])));
-  // Most writes are one row. appendRow avoids a separate getLastRow() call;
-  // keep the contiguous setValues path for the few multi-row ledger writes.
+  // Single-row writes use atomic appendRow (safe outside lock for Sessions/SystemLogs).
+  // Multi-row writes use a single contiguous setValues call with plain-text format.
   if (matrix.length === 1) sh.appendRow(matrix[0]);
   else {
     const startRow = Math.max(sh.getLastRow(), 1) + 1;
-    sh.getRange(startRow, 1, matrix.length, h.length).setValues(matrix);
+    const rng = sh.getRange(startRow, 1, matrix.length, h.length);
+    rng.setNumberFormat('@');
+    rng.setValues(matrix);
   }
   invalidate_(n);
 }
@@ -319,17 +370,19 @@ function update_(n, row, patch) {
     if (c >= 0) { base[c] = String(patch[k]); changed = true; }
   });
   if (changed) {
-    sh.getRange(row, 1, 1, h.length).setValues([base]);
+    const rng = sh.getRange(row, 1, 1, h.length);
+    rng.setNumberFormat('@');
+    rng.setValues([base]);
     invalidate_(n);
   }
 }
 function withLock_(fn) { const l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
 function nextId_(prefix) { // call inside withLock_
-  const p = PropertiesService.getScriptProperties(), k = 'seq_' + prefix, n = (+p.getProperty(k) || 0) + 1;
+  const p = props_(), k = 'seq_' + prefix, n = (+p.getProperty(k) || 0) + 1;
   p.setProperty(k, String(n)); return prefix + '-' + ('00000' + n).slice(-5);
 }
 function now_() { return new Date().toISOString(); }
-function str_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max); }
+function str_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().replace(/^=+/, '').slice(0, max); }
 function sha_(t) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t)); }
 function descStr_(a, b) { return a < b ? 1 : a > b ? -1 : 0; }
 function ascStr_(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
@@ -339,15 +392,16 @@ function audit_(u, action, entity, entityId, detail) {
 }
 
 /* ---------- authentication ---------- */
-// NOTE: Apps Script has no native bcrypt/argon2. Salted, iterated SHA-256 with backward-compatible v2$ round marker.
+// NOTE: Apps Script has no native bcrypt/argon2. Salted, iterated SHA-256 with backward-compatible v3$/v2$ round markers.
 function iterateSha_(pw, salt, rounds) {
   let d = pw + salt;
   for (let i = 0; i < rounds; i++) d = sha_(d + salt);
   return d;
 }
-function hash_(pw, salt) { return 'v2$' + iterateSha_(pw, salt, CFG.FAST_ROUNDS); }
+function hash_(pw, salt) { return 'v3$' + iterateSha_('f2w:v3:' + pw, salt, CFG.V3_ROUNDS); }
 function verifyPw_(pw, salt, stored) {
-  if (!stored) return false;
+  if (!stored || pw.length > 128) return false;
+  if (stored.indexOf('v3$') === 0) return ('v3$' + iterateSha_('f2w:v3:' + pw, salt, CFG.V3_ROUNDS)) === stored;
   if (stored.indexOf('v2$') === 0) return ('v2$' + iterateSha_(pw, salt, CFG.FAST_ROUNDS)) === stored;
   return iterateSha_(pw, salt, CFG.ROUNDS) === stored;
 }
@@ -355,6 +409,7 @@ function register_(p) {
   const email = str_(p.email, 120).toLowerCase(), pw = String(p.password || ''), name = str_(p.name, 80), role = String(p.role || '');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pw.length < 10 || pw.length > 128 || !name) throw err_('VALIDATION_ERROR', 'Valid name, email and a password of 10+ characters are required');
   if (CFG.PUBLIC_ROLES.indexOf(role) < 0) throw err_('VALIDATION_ERROR', 'Invalid role'); // privileged roles can never be self-assigned
+  publicRateLimit_('regd:' + (email.split('@')[1] || 'x'), 25);
   if (rows_('Users').some(u => u.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to register with these details');
   const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
   return withLock_(() => {
@@ -366,14 +421,17 @@ function register_(p) {
   });
 }
 function login_(p) {
-  const email = str_(p.email, 120).toLowerCase(), cache = CacheService.getScriptCache(), k = 'f_' + sha_(email);
+  const email = str_(p.email, 120).toLowerCase(), pw = String(p.password || ''), cache = cache_(), k = 'f_' + sha_(email);
   if ((+cache.get(k) || 0) >= CFG.MAX_FAILS) throw err_('RATE_LIMITED', 'Too many attempts. Try again later.');
   const u = rows_('Users').find(x => x.email.trim().toLowerCase() === email);
-  if (!u || u.status !== 'Active' || !verifyPw_(String(p.password || ''), u.salt, u.pwHash)) {
+  if (!u || u.status !== 'Active' || !verifyPw_(pw, u.salt, u.pwHash)) {
     cache.put(k, String((+cache.get(k) || 0) + 1), CFG.LOCK_S);
     throw err_('AUTH_FAILED', 'Invalid email or password');
   }
   cache.remove(k);
+  if (u.pwHash.indexOf('v3$') !== 0) {
+    try { update_('Users', u._row, { pwHash: hash_(pw, u.salt), updatedAt: now_() }); } catch (e) {}
+  }
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   const th = sha_(token);
   const exp = new Date(Date.now() + CFG.SESSION_H * 36e5).toISOString();
@@ -384,9 +442,12 @@ function login_(p) {
   return { token, expiresAt: exp, user: { id: u.id, name: u.name, role: u.role } };
 }
 function session_(token) {
-  if (typeof token !== 'string' || token.length < 40) return null;
-  const th = sha_(token), c = CacheService.getScriptCache(), hit = c.get('s_' + th);
-  if (hit) { const o = JSON.parse(hit); if (new Date(o._exp) > new Date()) return o; }
+  if (typeof token !== 'string' || token.length < 40 || token.length > 128) return null;
+  const th = sha_(token), c = cache_(), hit = c.get('s_' + th);
+  if (hit) {
+    try { const o = JSON.parse(hit); if (o && new Date(o._exp) > new Date()) return o; } catch (e) {}
+    try { c.remove('s_' + th); } catch (e) {}
+  }
   const s = rows_('Sessions').find(x => x.tokenHash === th && x.revoked === 'no' && new Date(x.expiresAt) > new Date());
   if (!s) return null;
   const u = rows_('Users').find(x => x.id === s.userId);
@@ -398,12 +459,12 @@ function session_(token) {
 function logout_(p, u, req) {
   const th = sha_(req.token), s = rows_('Sessions').find(x => x.tokenHash === th);
   if (s) update_('Sessions', s._row, { revoked: 'yes' });
-  CacheService.getScriptCache().remove('s_' + th);
+  cache_().remove('s_' + th);
   audit_(u, 'auth.logout', 'Users', u.id, ''); return {};
 }
 function bootstrapAdmin() {
-  const pr = PropertiesService.getScriptProperties(), email = (pr.getProperty('BOOTSTRAP_EMAIL') || '').toLowerCase(), pw = pr.getProperty('BOOTSTRAP_PASSWORD');
-  if (!email || !pw || pw.length < 12) throw new Error('Set BOOTSTRAP_EMAIL and BOOTSTRAP_PASSWORD (12+ chars) first');
+  const pr = props_(), email = (pr.getProperty('BOOTSTRAP_EMAIL') || '').toLowerCase(), pw = pr.getProperty('BOOTSTRAP_PASSWORD');
+  if (!email || !pw || pw.length < 12 || pw.length > 128) throw new Error('Set BOOTSTRAP_EMAIL and BOOTSTRAP_PASSWORD (12-128 chars) first');
   if (rows_('Users').some(u => u.role === 'Super Administrator')) throw new Error('Super Administrator already exists');
   const salt = Utilities.getUuid(), pwHash = hash_(pw, salt);
   withLock_(() => {
@@ -415,8 +476,8 @@ function bootstrapAdmin() {
   pr.deleteProperty('BOOTSTRAP_PASSWORD');
 }
 function createStaff_(p, u) {
-  const email = str_(p.email, 120).toLowerCase(), pw = String(p.password || ''), role = String(p.role || '');
-  if (CFG.STAFF_ROLES.indexOf(role) < 0 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pw.length < 12) throw err_('VALIDATION_ERROR', 'Invalid staff details');
+  const email = str_(p.email, 120).toLowerCase(), pw = String(p.password || ''), role = String(p.role || ''), name = str_(p.name, 80);
+  if (CFG.STAFF_ROLES.indexOf(role) < 0 || !name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pw.length < 12 || pw.length > 128) throw err_('VALIDATION_ERROR', 'Invalid staff details');
   const region = str_(p.regionId, 40), ngo = str_(p.ngoId, 40);
   if ((role === 'Regional Administrator' && !region) || (role !== 'Regional Administrator' && !ngo)) throw err_('VALIDATION_ERROR', 'Region or NGO scope is required');
   if (role !== 'Regional Administrator' && !rows_('NGOs').some(n => n.id === ngo && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Choose an active registered NGO');
@@ -425,21 +486,27 @@ function createStaff_(p, u) {
   return withLock_(() => {
     if (rows_('Users').some(x => x.email.trim().toLowerCase() === email)) throw err_('VALIDATION_ERROR', 'Unable to create this account');
     const id = nextId_('USER'), t = now_();
-    append_('Users', { id, email, pwHash, salt, name: str_(p.name, 80), role, regionId: region, ngoId: ngo, status: 'Active', createdAt: t, updatedAt: t });
+    append_('Users', { id, email, pwHash, salt, name, role, regionId: region, ngoId: ngo, status: 'Active', createdAt: t, updatedAt: t });
     audit_(u, 'admin.createStaff', 'Users', id, role); return { id, role };
   });
 }
 function ngoCreate_(p, u) {
   const name = str_(p.name, 120), regionId = str_(p.regionId, 40), registrationNumber = str_(p.registrationNumber, 80);
+  const contactEmail = str_(p.contactEmail, 120).toLowerCase(), contactPhone = str_(p.contactPhone, 20);
   if (!name || !regionId) throw err_('VALIDATION_ERROR', 'Organization name and region are required');
+  if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw err_('VALIDATION_ERROR', 'Enter a valid NGO contact email');
+  if (contactPhone && !/^\+?[0-9 ()-]{7,20}$/.test(contactPhone)) throw err_('VALIDATION_ERROR', 'Enter a valid NGO contact phone');
   return withLock_(() => {
     if (rows_('NGOs').some(n => n.name.toLowerCase() === name.toLowerCase() && n.regionId === regionId)) throw err_('DUPLICATE', 'An NGO with this name is already registered in this region');
     const id = nextId_('NGO'), t = now_();
-    append_('NGOs', { id, name, regionId, registrationNumber, address: str_(p.address, 300), contactEmail: str_(p.contactEmail, 120).toLowerCase(), contactPhone: str_(p.contactPhone, 20), status: 'Active', createdAt: t });
+    append_('NGOs', { id, name, regionId, registrationNumber, address: str_(p.address, 300), contactEmail, contactPhone, status: 'Active', createdAt: t });
     audit_(u, 'ngo.create', 'NGOs', id, name); return { id, status: 'Active' };
   });
 }
-function ngoList_() { return rows_('NGOs').map(n => ({ id: n.id, name: n.name, regionId: n.regionId, registrationNumber: n.registrationNumber, status: n.status, createdAt: n.createdAt })); }
+function ngoList_(p) {
+  const items = rows_('NGOs').map(n => ({ id: n.id, name: n.name, regionId: n.regionId, registrationNumber: n.registrationNumber, status: n.status, createdAt: n.createdAt }));
+  return p && p.page !== undefined ? page_(items, p) : items;
+}
 
 /* ---------- food assistance (independent of employment) ---------- */
 const FOOD_PUBLIC = r => ({ id: r.id, regionId: r.regionId, ngoId: r.ngoId, householdSize: +r.householdSize, need: r.need, status: r.status, createdAt: r.createdAt });
@@ -450,18 +517,22 @@ function inScope_(u, r) {
   return !!u.ngoId && r.ngoId === u.ngoId;
 }
 function foodRequest_(p, u) {
-  const need = str_(p.need, 500), region = str_(p.regionId, 40), size = Math.min(Math.max(parseInt(p.householdSize, 10) || 1, 1), 30);
+  const need = str_(p.need, 500), region = str_(p.regionId, 40), ngoId = str_(p.ngoId, 40), size = Math.min(Math.max(parseInt(p.householdSize, 10) || 1, 1), 30);
   if (!need || !region) throw err_('VALIDATION_ERROR', 'Region and need are required');
+  if (ngoId && !rows_('NGOs').some(n => n.id === ngoId && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Selected NGO is not active');
   return withLock_(() => {
     const week = Date.now() - 7 * 864e5;
     if (rows_('FoodRequests').some(r => r.userId === u.id && (r.status === 'Pending' || r.status === 'Approved') && new Date(r.createdAt).getTime() > week))
       throw err_('DUPLICATE', 'You already have an open request');
     const id = nextId_('FOOD'), t = now_();
-    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId: str_(p.ngoId, 40), householdSize: size, need, status: 'Pending', createdAt: t, updatedAt: t });
+    append_('FoodRequests', { id, userId: u.id, regionId: region, ngoId, householdSize: size, need, status: 'Pending', createdAt: t, updatedAt: t });
     audit_(u, 'food.request', 'FoodRequests', id, ''); return { id, status: 'Pending' };
   });
 }
-function foodMy_(p, u) { return rows_('FoodRequests').filter(r => r.userId === u.id).map(FOOD_PUBLIC).reverse(); }
+function foodMy_(p, u) {
+  const items = rows_('FoodRequests').filter(r => r.userId === u.id).map(FOOD_PUBLIC).reverse();
+  return p && p.page !== undefined ? page_(items, p) : items;
+}
 function foodList_(p, u) {
   const size = Math.min(Math.max(parseInt(p.pageSize, 10) || 20, 1), 50), page = Math.max(parseInt(p.page, 10) || 1, 1), st = str_(p.status, 20);
   const all = rows_('FoodRequests').filter(r => inScope_(u, r) && (!st || r.status === st)).sort((a, b) => descStr_(a.createdAt, b.createdAt));
@@ -469,10 +540,10 @@ function foodList_(p, u) {
 }
 function foodAssign_(p, u) {
   if (u.role !== 'Super Administrator') throw err_('FORBIDDEN', 'Only a Super Administrator can assign food requests');
-  const ngoId = str_(p.ngoId, 40);
-  if (!ngoId || !rows_('NGOs').some(n => n.id === ngoId && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Choose an active registered NGO');
+  const reqId = str_(p.id, 40), ngoId = str_(p.ngoId, 40);
+  if (!reqId || !ngoId || !rows_('NGOs').some(n => n.id === ngoId && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Choose an active registered NGO');
   return withLock_(() => {
-    const r = rows_('FoodRequests').find(x => x.id === p.id);
+    const r = rows_('FoodRequests').find(x => x.id === reqId);
     if (!r) throw err_('NOT_FOUND', 'Food request not found');
     if (r.status !== 'Pending') throw err_('INVALID_STATE', 'Only pending requests can be assigned');
     update_('FoodRequests', r._row, { ngoId, status: 'Assigned', updatedAt: now_() });
@@ -480,11 +551,13 @@ function foodAssign_(p, u) {
   });
 }
 function foodReview_(p, u) {
-  if (['Approved', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
+  const reqId = str_(p.id, 40);
+  if (!reqId || ['Approved', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
   return withLock_(() => {
-    const r = rows_('FoodRequests').find(x => x.id === p.id);
+    const r = rows_('FoodRequests').find(x => x.id === reqId);
     if (!r || !inScope_(u, r)) throw err_('NOT_FOUND', 'Request not found');
     if (!['Pending', 'Assigned'].includes(r.status)) throw err_('INVALID_STATE', 'Request already reviewed');
+    if (p.decision === 'Rejected' && !str_(p.note, 300)) throw err_('VALIDATION_ERROR', 'Include a reason when rejecting');
     update_('FoodRequests', r._row, { status: p.decision, reviewedBy: u.id, reviewNote: str_(p.note, 300), updatedAt: now_() });
     if (r.userId) notify_(r.userId, 'Your food assistance request ' + r.id + ' was ' + p.decision.toLowerCase() + '.');
     audit_(u, 'food.review', 'FoodRequests', r.id, p.decision); return { id: r.id, status: p.decision };
@@ -492,15 +565,18 @@ function foodReview_(p, u) {
 }
 
 /* ---------- public requests: no account required ---------- */
-function publicRateLimit_(key, max) {
-  const c = CacheService.getScriptCache(), k = 'pub_' + sha_(key), count = +c.get(k) || 0;
+function publicRateLimit_(key, max, peekOnly) {
+  const c = cache_(), k = 'pub_' + sha_(key), count = +c.get(k) || 0;
   if (count >= max) throw err_('RATE_LIMITED', 'Too many requests. Please try again later.');
-  c.put(k, String(count + 1), 3600);
+  if (!peekOnly) c.put(k, String(count + 1), 3600);
 }
 function trackingCode_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase(); }
 function publicLocation_(p) {
-  const lat = p.lat === '' || p.lat === undefined ? '' : num_(p.lat, -90, 90);
-  const lng = p.lng === '' || p.lng === undefined ? '' : num_(p.lng, -180, 180);
+  const hasLat = p.lat !== '' && p.lat !== undefined && p.lat !== null;
+  const hasLng = p.lng !== '' && p.lng !== undefined && p.lng !== null;
+  if (hasLat !== hasLng) throw err_('VALIDATION_ERROR', 'Both latitude and longitude are required when sharing location');
+  const lat = hasLat ? num_(p.lat, -90, 90) : '';
+  const lng = hasLng ? num_(p.lng, -180, 180) : '';
   const pinCode = str_(p.pinCode, 6);
   if (!/^\d{6}$/.test(pinCode)) throw err_('VALIDATION_ERROR', 'A valid 6-digit PIN code is required');
   const location = { state: str_(p.state, 60), district: str_(p.district, 80), city: str_(p.city, 80), address: str_(p.address, 300), pinCode, lat, lng };
@@ -513,7 +589,8 @@ function publicFoodRequest_(p) {
   const size = num_(p.householdSize, 1, 30), location = publicLocation_(p);
   if (!name || !/^\+?[0-9 ()-]{7,20}$/.test(phone) || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) || !category || !need || !consent || String(p.website || ''))
     throw err_('VALIDATION_ERROR', 'Name, valid mobile number, help category, need and consent are required');
-  publicRateLimit_(phone, 5);
+  publicRateLimit_('food:' + phone, 5);
+  publicRateLimit_('foodpin:' + location.pinCode, 25);
   const code = trackingCode_(), trackingHash = sha_(code);
   return withLock_(() => {
     const cutoff = Date.now() - 7 * 864e5;
@@ -533,7 +610,9 @@ function publicHelpReport_(p) {
   if (!personName || !category || description.length < 20 || !consent || String(p.website || '') || (!anonymous && !reporterName))
     throw err_('VALIDATION_ERROR', 'Person, category, a detailed description and consent are required');
   if (phone && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) throw err_('VALIDATION_ERROR', 'Enter a valid contact number');
-  publicRateLimit_(phone || reporterEmail || location.pinCode, 5);
+  if (reporterEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reporterEmail)) throw err_('VALIDATION_ERROR', 'Enter a valid reporter email address');
+  publicRateLimit_('help:' + (phone || reporterEmail || location.pinCode), 5);
+  publicRateLimit_('helppin:' + location.pinCode, 25);
   const code = trackingCode_(), trackingHash = sha_(code);
   return withLock_(() => {
     const cutoff = Date.now() - 30 * 864e5;
@@ -549,25 +628,35 @@ function publicHelpReport_(p) {
 function publicRequestTrack_(p) {
   const id = str_(p.id, 30), code = str_(p.trackingCode, 20), hash = sha_(code);
   if (!id || !code) throw err_('VALIDATION_ERROR', 'Request ID and tracking code are required');
-  publicRateLimit_('track:' + id, 10);
-  const food = rows_('FoodRequests').find(r => r.id === id && r.trackingHash && r.trackingHash === hash);
-  const report = rows_('CommunityReports').find(r => r.id === id && r.trackingHash && r.trackingHash === hash);
-  const r = food || report;
-  if (!r) throw err_('NOT_FOUND', 'Request not found. Check the ID and tracking code.');
+  publicRateLimit_('track:' + id, 10, true);
+  let r = null;
+  if (/^FOOD-/i.test(id)) {
+    r = rows_('FoodRequests').find(x => x.id === id && x.trackingHash && x.trackingHash === hash);
+  } else if (/^HELP-/i.test(id)) {
+    r = rows_('CommunityReports').find(x => x.id === id && x.trackingHash && x.trackingHash === hash);
+  } else {
+    r = rows_('FoodRequests').find(x => x.id === id && x.trackingHash && x.trackingHash === hash)
+      || rows_('CommunityReports').find(x => x.id === id && x.trackingHash && x.trackingHash === hash);
+  }
+  if (!r) {
+    publicRateLimit_('track:' + id, 10, false);
+    throw err_('NOT_FOUND', 'Request not found. Check the ID and tracking code.');
+  }
   return { id: r.id, status: r.status, category: r.category || 'Food assistance', createdAt: r.createdAt, updatedAt: r.updatedAt };
 }
 function communityList_(p, u) {
   const all = rows_('CommunityReports').filter(r => u.role === 'Super Administrator' || (!!u.ngoId && r.assignedNgo === u.ngoId));
-  return all.sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(r => ({ id: r.id, personName: r.personName, phone: r.phone, state: r.state,
+  const items = all.sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(r => ({ id: r.id, personName: r.personName, phone: r.phone, state: r.state,
     district: r.district, city: r.city, address: r.address, pinCode: r.pinCode, category: r.category, description: r.description, familyDetails: r.familyDetails,
     anonymous: r.anonymous, reporterName: r.reporterName, reporterEmail: r.reporterEmail, assignedNgo: r.assignedNgo, status: r.status, reviewNote: r.reviewNote, createdAt: r.createdAt }));
+  return p && p.page !== undefined ? page_(items, p) : items;
 }
 function communityAssign_(p, u) {
   if (u.role !== 'Super Administrator') throw err_('FORBIDDEN', 'Only a Super Administrator can assign community reports');
-  const ngoId = str_(p.ngoId, 40);
-  if (!ngoId || !rows_('NGOs').some(n => n.id === ngoId && n.status !== 'Suspended')) throw err_('VALIDATION_ERROR', 'Select a registered NGO');
+  const repId = str_(p.id, 40), ngoId = str_(p.ngoId, 40);
+  if (!repId || !ngoId || !rows_('NGOs').some(n => n.id === ngoId && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Select an active registered NGO');
   return withLock_(() => {
-    const r = rows_('CommunityReports').find(x => x.id === p.id);
+    const r = rows_('CommunityReports').find(x => x.id === repId);
     if (!r) throw err_('NOT_FOUND', 'Community report not found');
     if (r.status === 'Completed' || r.status === 'Rejected') throw err_('INVALID_STATE', 'Closed reports cannot be reassigned');
     update_('CommunityReports', r._row, { assignedNgo: ngoId, status: 'Assigned', updatedAt: now_() });
@@ -575,10 +664,10 @@ function communityAssign_(p, u) {
   });
 }
 function communityReview_(p, u) {
-  const allowed = ['Verified', 'In Progress', 'Completed', 'Rejected'], decision = String(p.status || '');
-  if (allowed.indexOf(decision) < 0 || (decision === 'Rejected' && !str_(p.note, 300))) throw err_('VALIDATION_ERROR', 'Choose a valid status and include a reason when rejecting');
+  const repId = str_(p.id, 40), allowed = ['Verified', 'In Progress', 'Completed', 'Rejected'], decision = String(p.status || '');
+  if (!repId || allowed.indexOf(decision) < 0 || (decision === 'Rejected' && !str_(p.note, 300))) throw err_('VALIDATION_ERROR', 'Choose a valid status and include a reason when rejecting');
   return withLock_(() => {
-    const r = rows_('CommunityReports').find(x => x.id === p.id);
+    const r = rows_('CommunityReports').find(x => x.id === repId);
     if (!r || (u.role !== 'Super Administrator' && (!u.ngoId || r.assignedNgo !== u.ngoId))) throw err_('NOT_FOUND', 'Community report not found');
     if (['Completed', 'Rejected'].indexOf(r.status) >= 0) throw err_('INVALID_STATE', 'Report is already closed');
     update_('CommunityReports', r._row, { status: decision, reviewNote: str_(p.note, 300), updatedAt: now_() });
@@ -596,13 +685,19 @@ function supportCreate_(p, u) {
     audit_(u, 'support.create', 'SupportTickets', id, category); return { id, status: 'Open' };
   });
 }
-function supportMy_(p, u) { return rows_('SupportTickets').filter(t => t.userId === u.id).sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(supportPublic_); }
-function supportList_(p) { return page_(rows_('SupportTickets').sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(t => Object.assign(supportPublic_(t), { userId: t.userId, body: t.body })), p); }
+function supportMy_(p, u) {
+  const items = rows_('SupportTickets').filter(t => t.userId === u.id).sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(supportPublic_);
+  return p && p.page !== undefined ? page_(items, p) : items;
+}
+function supportList_(p) {
+  const st = str_(p.status, 20);
+  return page_(rows_('SupportTickets').filter(t => !st || t.status === st).sort((a, b) => descStr_(a.createdAt, b.createdAt)).map(t => Object.assign(supportPublic_(t), { userId: t.userId, body: t.body })), p);
+}
 function supportUpdate_(p, u) {
-  const status = String(p.status || ''), response = str_(p.response, 1200);
-  if (!['In Progress', 'Resolved', 'Closed'].includes(status) || response.length < 5) throw err_('VALIDATION_ERROR', 'Choose a valid status and enter a response of at least 5 characters');
+  const ticketId = str_(p.id, 40), status = String(p.status || ''), response = str_(p.response, 1200);
+  if (!ticketId || !['In Progress', 'Resolved', 'Closed'].includes(status) || response.length < 5) throw err_('VALIDATION_ERROR', 'Choose a valid status and enter a response of at least 5 characters');
   return withLock_(() => {
-    const t = rows_('SupportTickets').find(x => x.id === p.id);
+    const t = rows_('SupportTickets').find(x => x.id === ticketId);
     if (!t) throw err_('NOT_FOUND', 'Ticket not found');
     if (t.status === 'Closed') throw err_('INVALID_STATE', 'Ticket is already closed');
     const timestamp = now_();
@@ -616,30 +711,60 @@ function notify_(userId, message) {
   append_('Notifications', { id: Utilities.getUuid(), userId, message: str_(message, 240), read: 'no', createdAt: now_() });
 }
 function notificationMy_(p, u) {
-  return rows_('Notifications').filter(n => n.userId === u.id).sort((a, b) => descStr_(a.createdAt, b.createdAt))
+  const items = rows_('Notifications').filter(n => n.userId === u.id).sort((a, b) => descStr_(a.createdAt, b.createdAt))
     .map(n => ({ id: n.id, message: n.message, read: n.read, createdAt: n.createdAt }));
+  return p && p.page !== undefined ? page_(items, p) : items;
 }
 function notificationRead_(p, u) {
+  const nid = str_(p.id, 60);
   return withLock_(() => {
-    const n = rows_('Notifications').find(x => x.id === p.id && x.userId === u.id);
+    const n = rows_('Notifications').find(x => x.id === nid && x.userId === u.id);
     if (!n) throw err_('NOT_FOUND', 'Notification not found');
     update_('Notifications', n._row, { read: 'yes' }); return { id: n.id, read: 'yes' };
   });
 }
+function notificationReadAll_(p, u) {
+  return withLock_(() => {
+    const unread = rows_('Notifications').filter(x => x.userId === u.id && x.read !== 'yes');
+    if (!unread.length) return { updated: 0 };
+    const sh = sheet_('Notifications'), h = headers_('Notifications'), readCol = h.indexOf('read');
+    if (readCol >= 0) {
+      const unreadRows = new Set(unread.map(x => x._row));
+      const allVals = sh.getDataRange().getValues();
+      let changed = false;
+      unreadRows.forEach(rIdx => {
+        if (allVals[rIdx - 1]) { allVals[rIdx - 1][readCol] = 'yes'; changed = true; }
+      });
+      if (changed && allVals.length > 1) {
+        const rng = sh.getRange(2, 1, allVals.length - 1, h.length);
+        rng.setNumberFormat('@');
+        rng.setValues(allVals.slice(1).map(row => h.map((_, j) => row[j] === undefined ? '' : String(row[j]))));
+        invalidate_('Notifications');
+      }
+    }
+    return { updated: unread.length };
+  });
+}
 function adminOverview_() {
-  const users = rows_('Users'), jobs = rows_('Jobs'), employers = rows_('Employers'), donations = rows_('Donations'), payments = rows_('Payments');
-  const byRole = {};
+  const c = cache_(), hit = c.get('ov_v1');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const users = rows_('Users'), jobs = rows_('Jobs'), employers = rows_('Employers'), donations = rows_('Donations'), payments = rows_('Payments'), food = rows_('FoodRequests');
+  const byRole = {}, payByStatus = {};
   users.forEach(user => { byRole[user.role] = (byRole[user.role] || 0) + 1; });
+  payments.forEach(pm => { payByStatus[pm.status] = (payByStatus[pm.status] || 0) + 1; });
   const verifiedDonations = donations.filter(d => d.status === 'Verified');
-  return {
-    totalUsers: users.length, totalBeneficiaries: rows_('FoodRequests').length, communityRequests: rows_('CommunityReports').length,
+  const data = {
+    totalUsers: users.length, totalBeneficiaries: food.length, communityRequests: rows_('CommunityReports').length,
     totalWorkers: rows_('Workers').length, totalEmployers: employers.length, totalNGOs: rows_('NGOs').length, totalDonors: byRole.Donor || 0,
     totalDonations: verifiedDonations.reduce((sum, d) => sum + (+d.amount || 0), 0), jobs: jobs.length, activeJobs: jobs.filter(j => j.status === 'Open').length,
     completedJobs: rows_('Assignments').filter(a => a.status === 'Completed').length,
-    pendingVerifications: employers.filter(e => e.verified !== 'yes').length + rows_('FoodRequests').filter(r => ['Pending', 'Assigned'].includes(r.status)).length,
+    pendingVerifications: employers.filter(e => e.verified !== 'yes').length + food.filter(r => ['Pending', 'Assigned'].includes(r.status)).length,
     distributions: rows_('FoodDistribution').length, pendingPayments: payments.filter(p => !['Paid', 'Failed', 'Refunded'].includes(p.status)).length,
-    recentActivity: rows_('AuditLogs').slice(-15).reverse().map(log => ({ action: log.action, entity: log.entity, role: log.role, createdAt: log.createdAt }))
+    byRole, payByStatus,
+    recentActivity: tailRows_('AuditLogs', 15).reverse().map(log => ({ action: log.action, entity: log.entity, role: log.role, createdAt: log.createdAt }))
   };
+  try { c.put('ov_v1', JSON.stringify(data), CFG.OVERVIEW_TTL); } catch (e) {}
+  return data;
 }
 
 /* ---------- employment ---------- */
@@ -672,10 +797,11 @@ function workerSave_(p, u) {
   return upsert_('Workers', 'WORKER', f, u);
 }
 function employerSave_(p, u) {
-  const contactEmail = str_(p.contactEmail, 120).toLowerCase();
+  const contactEmail = str_(p.contactEmail, 120).toLowerCase(), contactPhone = str_(p.contactPhone, 20);
   if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw err_('VALIDATION_ERROR', 'Enter a valid business contact email');
+  if (contactPhone && !/^\+?[0-9 ()-]{7,20}$/.test(contactPhone)) throw err_('VALIDATION_ERROR', 'Enter a valid business contact phone');
   const f = { business: str_(p.business, 100), city: str_(p.city, 60), category: str_(p.category, 80), ownerName: str_(p.ownerName, 80), address: str_(p.address, 300),
-    gstin: str_(p.gstin, 20).toUpperCase(), contactEmail, contactPhone: str_(p.contactPhone, 20) };
+    gstin: str_(p.gstin, 20).toUpperCase(), contactEmail, contactPhone };
   if (!f.business || !f.city) throw err_('VALIDATION_ERROR', 'Business name and city are required');
   return withLock_(() => {
     const e = mine_('Employers', u);
@@ -690,9 +816,11 @@ function employerSave_(p, u) {
 function empInScope_(u, e) { return u.role === 'Super Administrator' || (u.role === 'Regional Administrator' && !!u.regionId && e.regionId === u.regionId); }
 function employerPending_(p, u) { return rows_('Employers').filter(e => e.verified !== 'yes' && empInScope_(u, e)).map(pub_); }
 function employerVerify_(p, u) {
+  const empId = str_(p.id, 40);
   return withLock_(() => {
-    const e = rows_('Employers').find(x => x.id === p.id);
+    const e = rows_('Employers').find(x => x.id === empId);
     if (!e || !empInScope_(u, e)) throw err_('NOT_FOUND', 'Employer not found');
+    if (e.verified === 'yes') throw err_('INVALID_STATE', 'Employer already verified');
     update_('Employers', e._row, { verified: 'yes' }); audit_(u, 'employer.verify', 'Employers', e.id, ''); return { id: e.id, verified: 'yes' };
   });
 }
@@ -701,9 +829,9 @@ function jobCreate_(p, u) {
   if (!e || e.verified !== 'yes') throw err_('NOT_VERIFIED', 'Business verification is pending');
   const f = { title: str_(p.title, 100), city: str_(p.city, 60), hours: str_(p.hours, 60), duration: str_(p.duration, 60), workers: num_(p.workers, 1, 500), pay: num_(p.pay, 1, CFG.CLIENT_RATE - 1),
     description: str_(p.description, 1000), category: str_(p.category, 60), skills: str_(p.skills, 250), experience: str_(p.experience, 100), safety: str_(p.safety, 300),
-    paymentFrequency: str_(p.paymentFrequency, 40), deadline: String(p.deadline || '') };
+    paymentFrequency: str_(p.paymentFrequency, 40), deadline: str_(p.deadline, 10) };
   if (!f.title || !f.city || !f.hours || !f.duration || !f.description) throw err_('VALIDATION_ERROR', 'Title, description, city, hours and duration are required');
-  if (f.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(f.deadline)) throw err_('VALIDATION_ERROR', 'Enter a valid application deadline');
+  if (f.deadline && (!/^\d{4}-\d{2}-\d{2}$/.test(f.deadline) || f.deadline < now_().slice(0, 10))) throw err_('VALIDATION_ERROR', 'Enter a valid future application deadline');
   return withLock_(() => {
     const id = nextId_('JOB'), t = now_();
     append_('Jobs', Object.assign(f, { id, employerId: e.id, status: 'Open', createdAt: t }));
@@ -722,28 +850,30 @@ function jobList_(p) {
   return page_(all, p);
 }
 function jobApply_(p, u) {
-  const w = mine_('Workers', u);
+  const w = mine_('Workers', u), jobId = str_(p.jobId, 40);
   if (!w) throw err_('PROFILE_REQUIRED', 'Create your worker profile first');
   return withLock_(() => {
-    const j = rows_('Jobs').find(x => x.id === p.jobId);
+    const j = rows_('Jobs').find(x => x.id === jobId);
     if (!j || j.status !== 'Open') throw err_('NOT_FOUND', 'Job not available');
     if (rows_('Applications').some(a => a.jobId === j.id && a.workerId === w.id)) throw err_('DUPLICATE', 'Already applied');
     const id = nextId_('APP'); append_('Applications', { id, jobId: j.id, workerId: w.id, status: 'Applied', createdAt: now_() }); return { id, status: 'Applied' };
   });
 }
 function appMy_(p, u) {
-  const w = mine_('Workers', u); if (!w) return [];
+  const w = mine_('Workers', u); if (!w) return p && p.page !== undefined ? page_([], p) : [];
   const jobs = {}; rows_('Jobs').forEach(j => jobs[j.id] = j.title);
-  return rows_('Applications').filter(a => a.workerId === w.id).map(a => ({ id: a.id, jobId: a.jobId, job: jobs[a.jobId], status: a.status, createdAt: a.createdAt }));
+  const items = rows_('Applications').filter(a => a.workerId === w.id).map(a => ({ id: a.id, jobId: a.jobId, job: jobs[a.jobId], status: a.status, createdAt: a.createdAt }));
+  return p && p.page !== undefined ? page_(items, p) : items;
 }
 function appList_(p, u) {
-  const j = ownJob_(u, p.jobId), ws = {}; rows_('Workers').forEach(w => ws[w.id] = w);
+  const j = ownJob_(u, str_(p.jobId, 40)), ws = {}; rows_('Workers').forEach(w => ws[w.id] = w);
   return rows_('Applications').filter(a => a.jobId === j.id).map(a => { const w = ws[a.workerId] || {}; return { id: a.id, status: a.status, skills: w.skills, experience: w.experience, city: w.city }; });
 }
 function appDecide_(p, u) {
-  if (['Selected', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
+  const appId = str_(p.id, 40);
+  if (!appId || ['Selected', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
   return withLock_(() => {
-    const a = rows_('Applications').find(x => x.id === p.id); if (!a) throw err_('NOT_FOUND', 'Not found');
+    const a = rows_('Applications').find(x => x.id === appId); if (!a) throw err_('NOT_FOUND', 'Not found');
     const j = ownJob_(u, a.jobId);
     if (a.status !== 'Applied') throw err_('INVALID_STATE', 'Already decided');
     if (p.decision === 'Selected') {
@@ -755,14 +885,15 @@ function appDecide_(p, u) {
   });
 }
 function assignmentMy_(p, u) {
-  const w = mine_('Workers', u); if (!w) return [];
+  const w = mine_('Workers', u); if (!w) return p && p.page !== undefined ? page_([], p) : [];
   const jobs = {}; rows_('Jobs').forEach(j => jobs[j.id] = j);
-  return rows_('Assignments').filter(a => a.workerId === w.id).map(a => { const j = jobs[a.jobId] || {}; return { id: a.id, status: a.status, title: j.title, city: j.city, hours: j.hours, duration: j.duration, pay: +j.pay }; });
+  const items = rows_('Assignments').filter(a => a.workerId === w.id).map(a => { const j = jobs[a.jobId] || {}; return { id: a.id, status: a.status, title: j.title, city: j.city, hours: j.hours, duration: j.duration, pay: +j.pay }; });
+  return p && p.page !== undefined ? page_(items, p) : items;
 }
 function assignmentRespond_(p, u) {
-  const w = mine_('Workers', u);
+  const w = mine_('Workers', u), asgId = str_(p.id, 40);
   return withLock_(() => {
-    const a = w && rows_('Assignments').find(x => x.id === p.id && x.workerId === w.id);
+    const a = w && rows_('Assignments').find(x => x.id === asgId && x.workerId === w.id);
     if (!a) throw err_('NOT_FOUND', 'Not found');
     if (a.status !== 'Offered') throw err_('INVALID_STATE', 'Offer already answered');
     const st = p.accept === true ? 'Active' : 'Declined'; // employment is voluntary
@@ -770,20 +901,22 @@ function assignmentRespond_(p, u) {
   });
 }
 function attSubmit_(p, u) {
-  const w = mine_('Workers', u), d = String(p.date || '');
+  const w = mine_('Workers', u), asgId = str_(p.assignmentId, 40), d = String(p.date || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > now_().slice(0, 10)) throw err_('VALIDATION_ERROR', 'Invalid date');
   return withLock_(() => {
-    const a = w && rows_('Assignments').find(x => x.id === p.assignmentId && x.workerId === w.id && x.status === 'Active');
+    const a = w && rows_('Assignments').find(x => x.id === asgId && x.workerId === w.id && x.status === 'Active');
     if (!a) throw err_('NOT_FOUND', 'Active assignment not found');
     if (rows_('Attendance').some(x => x.assignmentId === a.id && x.date === d)) throw err_('DUPLICATE', 'Attendance already submitted');
     const id = nextId_('ATT'); append_('Attendance', { id, assignmentId: a.id, date: d, status: 'Submitted', createdAt: now_() }); return { id, status: 'Submitted' };
   });
 }
 function attVerify_(p, u) {
+  const attId = str_(p.id, 40);
   return withLock_(() => {
-    const t = rows_('Attendance').find(x => x.id === p.id); if (!t) throw err_('NOT_FOUND', 'Not found');
+    const t = rows_('Attendance').find(x => x.id === attId); if (!t) throw err_('NOT_FOUND', 'Not found');
     const a = rows_('Assignments').find(x => x.id === t.assignmentId); if (!a) throw err_('NOT_FOUND', 'Assignment not found');
     ownJob_(u, a.jobId);
+    if (t.status !== 'Submitted') throw err_('INVALID_STATE', 'Attendance already verified');
     update_('Attendance', t._row, { status: 'Verified' }); audit_(u, 'attendance.verify', 'Attendance', t.id, ''); return { id: t.id, status: 'Verified' };
   });
 }
@@ -792,8 +925,9 @@ function attVerify_(p, u) {
 function ledger_(payId, entry, amount, ref) { append_('PaymentLedger', { id: Utilities.getUuid(), paymentId: payId, entry, amount: amount === undefined ? '' : amount, reference: ref || '', createdAt: now_() }); }
 function refUsed_(ref) { return rows_('Payments').some(x => x.reference === ref) || rows_('PaymentLedger').some(x => x.reference === ref); }
 function assignmentComplete_(p, u) {
+  const asgId = str_(p.id, 40);
   return withLock_(() => {
-    const a = rows_('Assignments').find(x => x.id === p.id); if (!a) throw err_('NOT_FOUND', 'Not found');
+    const a = rows_('Assignments').find(x => x.id === asgId); if (!a) throw err_('NOT_FOUND', 'Not found');
     const j = ownJob_(u, a.jobId);
     if (a.status !== 'Active') throw err_('INVALID_STATE', 'Assignment is not active');
     if (!rows_('Attendance').some(x => x.assignmentId === a.id && x.status === 'Verified')) throw err_('INVALID_STATE', 'Verify attendance first');
@@ -813,15 +947,16 @@ function payMy_(p, u) {
   let mineA = {};
   if (u.role === 'Worker') { const w = mine_('Workers', u); asg.filter(a => w && a.workerId === w.id).forEach(a => mineA[a.id] = 1); }
   else { const e = mine_('Employers', u); asg.filter(a => e && jobs[a.jobId] && jobs[a.jobId].employerId === e.id).forEach(a => mineA[a.id] = 1); }
-  return rows_('Payments').filter(x => mineA[x.assignmentId]).map(x => u.role === 'Worker'
+  const items = rows_('Payments').filter(x => mineA[x.assignmentId]).map(x => u.role === 'Worker'
     ? { id: x.id, assignmentId: x.assignmentId, amount: +x.workerAmount, status: x.status }
     : { id: x.id, assignmentId: x.assignmentId, amount: +x.clientAmount, status: x.status, reference: x.reference });
+  return p && p.page !== undefined ? page_(items, p) : items;
 }
 function paySubmitRef_(p, u) {
-  const ref = str_(p.reference, 60);
+  const payId = str_(p.id, 40), ref = str_(p.reference, 60);
   if (ref.length < 6) throw err_('VALIDATION_ERROR', 'Enter the payment reference (min 6 characters)');
   return withLock_(() => {
-    const x = rows_('Payments').find(y => y.id === p.id); if (!x) throw err_('NOT_FOUND', 'Not found');
+    const x = rows_('Payments').find(y => y.id === payId); if (!x) throw err_('NOT_FOUND', 'Not found');
     const a = rows_('Assignments').find(y => y.id === x.assignmentId); if (!a) throw err_('NOT_FOUND', 'Assignment not found');
     ownJob_(u, a.jobId);
     if (x.status !== 'Pending') throw err_('INVALID_STATE', 'Reference already submitted');
@@ -833,9 +968,9 @@ function paySubmitRef_(p, u) {
 function payList_(p) { const st = str_(p.status, 30); return page_(rows_('Payments').filter(x => !st || x.status === st).map(pub_), p); }
 const PAY_TRANS = { 'Pending': ['Disputed'], 'Awaiting Verification': ['Approved', 'Failed', 'Disputed'], 'Approved': ['Processing', 'Disputed'], 'Processing': ['Paid', 'Failed'], 'Paid': ['Refunded', 'Disputed'], 'Failed': ['Pending'], 'Disputed': ['Approved', 'Refunded'] };
 function payTransition_(p, u) {
-  const to = String(p.to || ''), ref = str_(p.reference, 60);
+  const payId = str_(p.id, 40), to = String(p.to || ''), ref = str_(p.reference, 60);
   return withLock_(() => {
-    const x = rows_('Payments').find(y => y.id === p.id); if (!x) throw err_('NOT_FOUND', 'Not found');
+    const x = rows_('Payments').find(y => y.id === payId); if (!x) throw err_('NOT_FOUND', 'Not found');
     if ((PAY_TRANS[x.status] || []).indexOf(to) < 0) throw err_('INVALID_STATE', 'Transition not allowed');
     if (to === 'Paid') { if (ref.length < 6 || refUsed_(ref)) throw err_('VALIDATION_ERROR', 'A unique worker payout reference is required'); ledger_(x.id, 'WORKER_PAID', x.workerAmount, ref); }
     else ledger_(x.id, 'STATUS_' + to.toUpperCase().replace(/ /g, '_'), '', ref && !refUsed_(ref) ? ref : '');
@@ -848,9 +983,9 @@ function payReport_() {
 }
 
 /* ---------- employer lists ---------- */
-function jobMine_(p, u) { const e = mine_('Employers', u); return rows_('Jobs').filter(j => e && j.employerId === e.id).map(j => ({ id: j.id, title: j.title, description: j.description, category: j.category, city: j.city, workers: +j.workers, hours: j.hours, duration: j.duration, pay: +j.pay, status: j.status })); }
-function asgList_(p, u) { const j = ownJob_(u, p.jobId), ws = {}; rows_('Workers').forEach(w => ws[w.id] = w); return rows_('Assignments').filter(a => a.jobId === j.id).map(a => ({ id: a.id, status: a.status, city: (ws[a.workerId] || {}).city })); }
-function attList_(p, u) { const a = rows_('Assignments').find(x => x.id === p.assignmentId); if (!a) throw err_('NOT_FOUND', 'Not found'); ownJob_(u, a.jobId); return rows_('Attendance').filter(x => x.assignmentId === a.id).map(x => ({ id: x.id, date: x.date, status: x.status })); }
+function jobMine_(p, u) { const e = mine_('Employers', u); const items = rows_('Jobs').filter(j => e && j.employerId === e.id).map(j => ({ id: j.id, title: j.title, description: j.description, category: j.category, city: j.city, workers: +j.workers, hours: j.hours, duration: j.duration, pay: +j.pay, status: j.status })); return p && p.page !== undefined ? page_(items, p) : items; }
+function asgList_(p, u) { const j = ownJob_(u, str_(p.jobId, 40)), ws = {}; rows_('Workers').forEach(w => ws[w.id] = w); return rows_('Assignments').filter(a => a.jobId === j.id).map(a => ({ id: a.id, status: a.status, city: (ws[a.workerId] || {}).city })); }
+function attList_(p, u) { const a = rows_('Assignments').find(x => x.id === str_(p.assignmentId, 40)); if (!a) throw err_('NOT_FOUND', 'Not found'); ownJob_(u, a.jobId); return rows_('Attendance').filter(x => x.assignmentId === a.id).map(x => ({ id: x.id, date: x.date, status: x.status })); }
 
 /* ---------- donations (records only; verification is manual) ---------- */
 function donSubmit_(p, u) {
@@ -863,12 +998,13 @@ function donSubmit_(p, u) {
   });
 }
 const DON_PUBLIC = d => ({ id: d.id, amount: +d.amount, purpose: d.purpose, reference: d.reference, status: d.status, createdAt: d.createdAt });
-function donMy_(p, u) { return rows_('Donations').filter(d => d.donorId === u.id).map(DON_PUBLIC); }
+function donMy_(p, u) { const items = rows_('Donations').filter(d => d.donorId === u.id).map(DON_PUBLIC); return p && p.page !== undefined ? page_(items, p) : items; }
 function donList_(p) { const st = str_(p.status, 20); return page_(rows_('Donations').filter(d => !st || d.status === st).map(DON_PUBLIC), p); }
 function donVerify_(p, u) {
-  if (['Verified', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
+  const donId = str_(p.id, 40);
+  if (!donId || ['Verified', 'Rejected'].indexOf(p.decision) < 0) throw err_('VALIDATION_ERROR', 'Invalid decision');
   return withLock_(() => {
-    const d = rows_('Donations').find(x => x.id === p.id); if (!d) throw err_('NOT_FOUND', 'Not found');
+    const d = rows_('Donations').find(x => x.id === donId); if (!d) throw err_('NOT_FOUND', 'Not found');
     if (d.status !== 'Pending') throw err_('INVALID_STATE', 'Already decided');
     update_('Donations', d._row, { status: p.decision }); audit_(u, 'donation.verify', 'Donations', d.id, p.decision); return { id: d.id, status: p.decision };
   });
@@ -886,8 +1022,9 @@ function volSave_(p, u) {
   return upsert_('Volunteers', 'VOL', f, u);
 }
 function actCreate_(p, u) {
-  const ngo = u.role === 'Super Administrator' ? str_(p.ngoId, 40) : u.ngoId, title = str_(p.title, 100), date = String(p.date || '');
+  const ngo = u.role === 'Super Administrator' ? str_(p.ngoId, 40) : u.ngoId, title = str_(p.title, 100), date = str_(p.date, 10);
   if (!ngo || !title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw err_('VALIDATION_ERROR', 'Title, date and NGO scope are required');
+  if (u.role === 'Super Administrator' && !rows_('NGOs').some(n => n.id === ngo && n.status === 'Active')) throw err_('VALIDATION_ERROR', 'Choose an active registered NGO');
   return withLock_(() => {
     const id = nextId_('ACT'); append_('VolunteerActivities', { id, kind: 'Activity', ngoId: ngo, activity: title, date, status: 'Open', createdAt: now_() });
     audit_(u, 'activity.create', 'VolunteerActivities', id, ''); return { id, status: 'Open' };
@@ -898,9 +1035,9 @@ const acts_ = () => rows_('VolunteerActivities').filter(a => a.kind === 'Activit
 function actListOpen_() { return acts_().filter(a => a.status === 'Open').sort((a, b) => ascStr_(a.date, b.date)).map(ACT_PUBLIC); }
 function actListManage_(p, u) { return acts_().filter(a => u.role === 'Super Administrator' || (!!u.ngoId && a.ngoId === u.ngoId)).map(ACT_PUBLIC); }
 function actJoin_(p, u) {
-  const v = mine_('Volunteers', u); if (!v) throw err_('PROFILE_REQUIRED', 'Create your volunteer profile first');
+  const v = mine_('Volunteers', u), actId = str_(p.activityId, 40); if (!v) throw err_('PROFILE_REQUIRED', 'Create your volunteer profile first');
   return withLock_(() => {
-    const a = acts_().find(x => x.id === p.activityId && x.status === 'Open'); if (!a) throw err_('NOT_FOUND', 'Activity not available');
+    const a = acts_().find(x => x.id === actId && x.status === 'Open'); if (!a) throw err_('NOT_FOUND', 'Activity not available');
     if (rows_('VolunteerActivities').some(x => x.kind === 'Join' && x.activity === a.id && x.volunteerId === v.id)) throw err_('DUPLICATE', 'Already joined');
     const id = nextId_('VJOIN'); append_('VolunteerActivities', { id, kind: 'Join', volunteerId: v.id, activity: a.id, status: 'Joined', createdAt: now_() }); return { id, status: 'Joined' };
   });
@@ -910,7 +1047,8 @@ function actMy_(p, u) {
   return rows_('VolunteerActivities').filter(x => x.kind === 'Join' && x.volunteerId === v.id).map(x => ({ id: x.id, title: (m[x.activity] || {}).activity, date: (m[x.activity] || {}).date, status: x.status }));
 }
 function actRoster_(p, u) {
-  const a = acts_().find(x => x.id === p.activityId);
+  const actId = str_(p.activityId, 40);
+  const a = acts_().find(x => x.id === actId);
   if (!a || !(u.role === 'Super Administrator' || (!!u.ngoId && a.ngoId === u.ngoId))) throw err_('NOT_FOUND', 'Not found');
   const vs = {}, us = {}; rows_('Volunteers').forEach(v => vs[v.id] = v); rows_('Users').forEach(x => us[x.id] = x);
   return rows_('VolunteerActivities').filter(x => x.kind === 'Join' && x.activity === a.id).map(x => { const v = vs[x.volunteerId] || {}; return { name: (us[v.userId] || {}).name, city: v.city, skills: v.skills, status: x.status }; });
